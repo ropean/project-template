@@ -10,13 +10,14 @@ docs
 **/*.md
 !README.md
 
-.env
-.env.*
-!.env.example
-*.pem
-*.key
+# Unlike .gitignore, patterns match from the root only, hence the **/ prefix.
+**/.env
+**/.env.*
+!**/.env.example
+**/.dev.vars*
+**/*.pem
+**/*.key
 
-node_modules
 **/node_modules
 vendor
 target

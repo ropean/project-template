@@ -1,0 +1,71 @@
+#!/bin/sh
+# Regression tests for scripts/check.sh, scripts/check-commit-msg.sh and .gitignore.
+# Runs in a throwaway repo; needs only git, perl and POSIX sh.
+#
+# Usage: scripts/test-checks.sh
+set -eu
+
+ROOT=$(git rev-parse --show-toplevel)
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+
+# Ignore the developer's own git configuration (signing, global hooks, excludes).
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+# A git hook exports these; they would point the commands below at the real repo.
+unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE
+
+mkdir "$TMP/repo"
+cp -R "$ROOT/scripts" "$ROOT/.gitignore" "$ROOT/.gitattributes" "$TMP/repo/"
+cd "$TMP/repo"
+git init -q
+git config user.name test
+git config user.email test@example.invalid
+git add .
+git commit -q -m "chore: init"
+
+FAILED=0
+ok() { echo "  ok   $1"; }
+bad() { echo "  FAIL $1"; FAILED=$((FAILED + 1)); }
+expect_pass() { label=$1; shift; if "$@" >/dev/null 2>&1; then ok "$label"; else bad "$label"; fi; }
+expect_fail() { label=$1; shift; if "$@" >/dev/null 2>&1; then bad "$label"; else ok "$label"; fi; }
+
+# CJK text is built from escapes so that this file stays ASCII.
+CJK=$(printf '\344\270\255\346\226\207')
+
+echo "Commit messages"
+echo "feat: add search" > "$TMP/msg"
+expect_pass "English message" scripts/check-commit-msg.sh "$TMP/msg"
+echo "feat: $CJK" > "$TMP/msg"
+expect_fail "CJK message" scripts/check-commit-msg.sh "$TMP/msg"
+printf 'feat: add zh strings\n# ------------------------ >8 ------------------------\n+%s\n' "$CJK" > "$TMP/msg"
+expect_pass "CJK only in the 'git commit -v' diff" scripts/check-commit-msg.sh "$TMP/msg"
+expect_pass "valid range" scripts/check-commit-msg.sh --range HEAD
+expect_fail "unknown base commit" scripts/check-commit-msg.sh --range 1111111111111111111111111111111111111111..HEAD
+git commit -q --allow-empty -m "feat: $CJK"
+expect_fail "CJK message in range" scripts/check-commit-msg.sh --range HEAD~1..HEAD
+
+echo "File checks"
+for name in plain.txt "with space.txt" "$CJK.txt"; do
+  printf 'clean\n' > "$name"
+  git add -- "$name"
+  expect_pass "clean file: $name" scripts/check.sh --staged
+  printf 'trailing  \n' > "$name"
+  git add -- "$name"
+  expect_fail "trailing whitespace, staged: $name" scripts/check.sh --staged
+  expect_fail "trailing whitespace, all files: $name" scripts/check.sh
+  git rm -q --cached -- "$name"
+  rm -- "$name"
+done
+
+echo "Ignore rules"
+for path in .env apps/api/.env.local .dev.vars apps/api/.dev.vars.production \
+  dist/a.js apps/web/dist/a.js packages/a/build/a.js apps/web/coverage/a tags logs/a; do
+  expect_pass "ignored: $path" git check-ignore -q "$path"
+done
+for path in .env.example apps/api/.dev.vars.example src/tags/index.ts src/logs/view.ts \
+  src/build/index.ts; do
+  expect_fail "not ignored: $path" git check-ignore -q "$path"
+done
+
+echo
+if [ "$FAILED" -eq 0 ]; then echo "All tests passed."; else echo "$FAILED test(s) failed."; exit 1; fi

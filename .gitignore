@@ -17,14 +17,16 @@ id_ed25519*
 # Build output, caches, runtime data
 # ---------------------------------------------------------------------------
 /build/
-/dist/
+/apps/*/build/
+/packages/*/build/
+dist/
 /out/
-/coverage/
+coverage/
 /tmp/
 /data/
 .cache/
 *.log
-logs/
+/logs/
 
 # Local databases (keep real data in a mounted volume, not the repo)
 *.sqlite
@@ -58,7 +60,8 @@ pnpm-debug.log*
 .astro/
 .vercel/
 .wrangler/
-.dev.vars
+.dev.vars*
+!.dev.vars.example
 
 # Python
 __pycache__/
@@ -142,7 +145,7 @@ nbproject/
 .\#*
 Session.vim
 .netrwhist
-tags
+/tags
 
 # ---------------------------------------------------------------------------
 # AI coding assistants (keep shared config, ignore local state)

@@ -6,6 +6,11 @@ on:
   pull_request:
   # Lets deploy-ssh-docker.yml gate deployment on the same checks.
   workflow_call:
+    inputs:
+      called:
+        description: Always true when called from another workflow; unset otherwise.
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -18,23 +23,28 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # Add the stack's toolchain setup here (before scripts/check.sh), e.g. for Node:
-      #   - uses: pnpm/action-setup@v4
-      #   - uses: actions/setup-node@v6
+      # Add the stack's toolchain setup here (before scripts/check.sh), pinned to a
+      # commit SHA like the actions in this file, e.g. for Node:
+      #   - uses: pnpm/action-setup@<sha> # vX.Y.Z
+      #   - uses: actions/setup-node@<sha> # vX.Y.Z
       #     with: { node-version-file: .nvmrc, cache: pnpm }
       #   - run: pnpm install --frozen-lockfile
 
       - name: Run checks
         run: scripts/check.sh
 
+      - name: Test the check scripts
+        run: scripts/test-checks.sh
+
   commit-messages:
-    # Only on push/PR; skipped when called from the deploy workflow.
-    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    # Skipped when called from the deploy workflow. (github.event_name cannot tell:
+    # a called workflow sees the caller's event.)
+    if: ${{ !inputs.called }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - name: Commit messages are English
@@ -45,20 +55,23 @@ jobs:
         run: |
           if [ -n "$PR_BASE" ]; then
             range="$PR_BASE..$PR_HEAD"
-          elif [ -n "$BEFORE" ] && ! echo "$BEFORE" | grep -q '^0*$'; then
+          elif git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
             range="$BEFORE..$GITHUB_SHA"
           else
-            range="$GITHUB_SHA"  # new branch: check every reachable commit
+            range="$GITHUB_SHA"  # new branch or force push: check every reachable commit
           fi
           scripts/check-commit-msg.sh --range "$range"
 
   secrets:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read  # gitleaks lists the PR's commits (needed in private repos)
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       # Free for personal accounts; organization-owned repos need GITLEAKS_LICENSE.
-      - uses: gitleaks/gitleaks-action@v3
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

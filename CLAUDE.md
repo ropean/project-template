@@ -3,7 +3,7 @@
 Guidance for AI coding assistants (Claude Code and others via `AGENTS.md`)
 working in this repository.
 
-> This repo started from `ropean/projects-template`. If the
+> This repo started from `ropean/project-template`. If the
 > [New project checklist](#new-project-checklist) below still has open items,
 > finish them before feature work, then delete the checklist section.
 
@@ -25,6 +25,7 @@ working in this repository.
   hook runs it on staged files, and CI runs it on the whole repo. When adding a
   stack-specific tool (linter, formatter, type checker, tests), wire it into
   section 2 of that script so local and CI stay identical.
+- If you change those scripts or `.gitignore`, run `scripts/test-checks.sh` too.
 - Enable the hook once per clone: `git config core.hooksPath .githooks`.
 - Run `scripts/check.sh` before every commit. Never bypass the hook with
   `--no-verify`. Fix the cause instead.
@@ -38,8 +39,8 @@ working in this repository.
 - Commit the lockfile (`pnpm-lock.yaml`, `uv.lock`, `poetry.lock`, `go.sum`,
   `Cargo.lock`, ...) alongside the manifest.
 - This also covers Docker base images (`node:22.11.0-alpine`, never `node:latest`
-  or `node:22`), GitHub Actions (pin a release tag or commit SHA), and tools
-  installed in scripts or CI.
+  or `node:22`), GitHub Actions (full commit SHA plus a `# vX.Y.Z` comment,
+  never a moving tag like `@v4`), and tools installed in scripts or CI.
 - Upgrade deliberately (e.g. via Dependabot PRs), never through loose ranges.
 
 ### Stack conventions

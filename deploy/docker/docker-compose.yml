@@ -19,7 +19,9 @@ services:
       # Bound to 127.0.0.1: the app sits behind a reverse proxy on the host.
       # Pick an APP_PORT not used by any other project on the same server.
       - '127.0.0.1:${APP_PORT:-3000}:3000'
-    env_file: .env
+    # Relative to this file: on the server .env sits next to it. Local runs set
+    # ENV_FILE=../../.env (see docs/deployment.md).
+    env_file: ${ENV_FILE:-.env}
     volumes:
       - app-data:/data
     healthcheck:

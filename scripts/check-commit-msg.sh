@@ -10,6 +10,7 @@ set -eu
 # Han, Hiragana, Katakana, Hangul, Bopomofo, CJK and fullwidth punctuation.
 FIND_CJK='
   while (<STDIN>) {
+    last if /^. -+ >8 -+$/;   # `git commit -v`: the diff below is not the message
     next if /^#/;   # git comment lines in the editor template
     if (/[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}\p{Bopomofo}\x{3000}-\x{303F}\x{FF00}-\x{FFEF}]/) {
       print "    line $.: $_"; $bad = 1;
@@ -22,7 +23,12 @@ check() { perl -CS -e "$FIND_CJK"; }
 
 if [ "${1:-}" = "--range" ]; then
   FAILED=0
-  for sha in $(git rev-list --no-merges "$2"); do
+  # Resolve the range first: a failure inside `for ... in $(...)` would be ignored.
+  if ! COMMITS=$(git rev-list --no-merges "$2"); then
+    echo "Cannot resolve commit range: $2"
+    exit 1
+  fi
+  for sha in $COMMITS; do
     if ! out=$(git log -1 --format=%B "$sha" | check); then
       echo "Commit $(git log -1 --format='%h %s' "$sha") has a non-English message:"
       echo "$out"

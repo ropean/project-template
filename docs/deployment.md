@@ -6,7 +6,7 @@ Other targets (Cloudflare Workers/Pages, Vercel, ...) go in their own
 
 ## How it works
 
-`.github/workflows/deploy-ssh-docker.yml`, on push to `release` / `release*`
+`.github/workflows/deploy-ssh-docker.yml`, on push to `release`
 (or manual dispatch):
 
 1. Runs CI (`ci.yml`); deployment stops if any check fails.
@@ -51,6 +51,17 @@ Optionally add a protection rule on `VPS` (required reviewer) to gate production
    }
    ```
 
+## Run the image locally
+
+From the repo root, with `.env` created from `.env.example`:
+
+```sh
+ENV_FILE=../../.env docker compose --env-file .env \
+  -f deploy/docker/docker-compose.yml up --build
+```
+
+`ENV_FILE` is resolved relative to the compose file. Leave it unset on the server.
+
 ## Operations
 
 All commands run in `$SSH_DEPLOY_PATH`. Always pass both env files so the
@@ -75,7 +86,7 @@ Or re-run the deploy workflow for an older commit on the `release` branch.
 **Backup** the data volume (name = `<compose name>_<volume>`, see `docker volume ls`):
 
 ```sh
-docker run --rm -v app_app-data:/data -v "$PWD":/backup alpine \
+docker run --rm -v app_app-data:/data -v "$PWD":/backup alpine:3.24.4 \
   tar czf /backup/data-$(date +%F).tgz -C /data .
 ```
 
