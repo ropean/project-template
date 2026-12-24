@@ -58,11 +58,11 @@ for name in plain.txt "with space.txt" "$CJK.txt"; do
 done
 
 echo "Ignore rules"
-for path in .env apps/api/.env.local .dev.vars apps/api/.dev.vars.production \
+for path in .env apps/api/.env.local deploy/docker/app.env db.env .dev.vars apps/api/.dev.vars.production \
   dist/a.js apps/web/dist/a.js packages/a/build/a.js apps/web/coverage/a tags logs/a; do
   expect_pass "ignored: $path" git check-ignore -q "$path"
 done
-for path in .env.example apps/api/.dev.vars.example src/tags/index.ts src/logs/view.ts \
+for path in .env.example deploy/docker/app.env.example db.env.example apps/api/.dev.vars.example src/tags/index.ts src/logs/view.ts \
   src/build/index.ts; do
   expect_fail "not ignored: $path" git check-ignore -q "$path"
 done

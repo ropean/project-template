@@ -16,12 +16,15 @@ in [CLAUDE.md](CLAUDE.md).
 | `.githooks/pre-commit` | Runs `scripts/check.sh --staged` (`git config core.hooksPath .githooks`) |
 | `.githooks/commit-msg` | Rejects non-English (CJK) commit messages via `scripts/check-commit-msg.sh` |
 | `.github/workflows/ci.yml` | Runs `scripts/check.sh`, the commit-message check, and a gitleaks secret scan |
-| `.github/workflows/deploy-ssh-docker.yml` | `release` branch -> GHCR image -> VPS via SSH + Docker Compose |
-| `deploy/docker/` | Dockerfile (placeholder) and production compose file |
+| `.github/workflows/deploy-ssh-docker.yml` | `release` branch -> scanned GHCR image -> VPS via SSH + Docker Compose |
+| `deploy/docker/` | Dockerfile (placeholder), locked-down compose file, `deploy.sh`, example env files |
 | `.github/dependabot.yml` | Monthly updates for Actions and the base image |
 | `CLAUDE.md` / `AGENTS.md` | Rules for AI assistants: English-only repo content, checks, secrets, deploy, license |
-| `docs/deployment.md` | Secrets, server setup, rollback, backups |
-| `docs/integrations/sso-oidc.md` | Links to the SSO / OIDC integration docs |
+| `docs/deployment.md` | Settings files, secrets, server setup, rollback, backups |
+| `docs/integrations/sso-oidc.md` | Rules for SSO / OIDC sign-in and links to its docs |
+
+The template follows the shared [standards](https://files.ropean.org/STANDARD-DOCS/STANDARDS-INDEX.md):
+deployment, API design and SSO. It links to them instead of copying them.
 
 ## Using the template
 

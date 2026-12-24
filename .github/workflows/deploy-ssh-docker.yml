@@ -1,7 +1,7 @@
 name: Deploy via SSH (Docker)
 
-# Push to `release` -> run CI -> build image -> push to GHCR
-# -> copy docker-compose.yml to the VPS -> pull + restart -> wait for healthy.
+# Push to `release` -> run CI -> build and scan the image -> push to GHCR
+# -> copy deploy/docker/ to the VPS -> deploy.sh: pull, check app.env, restart, wait for healthy.
 # Setup (secrets, server prerequisites, rollback): docs/deployment.md
 
 on:
@@ -36,10 +36,25 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # GHCR image names must be lowercase.
+      # GHCR image names must be lowercase. One tag per commit, no `latest`.
       - name: Resolve image name
         id: meta
-        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}:$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          load: true
+          tags: ${{ steps.meta.outputs.image }}
+
+      # An image with a high-severity vulnerability is not published. Accept a single
+      # finding, with the reason, under `ignore:` in .grype.yaml.
+      - uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: ${{ steps.meta.outputs.image }}
+          severity-cutoff: high
+          output-format: table
 
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -47,14 +62,10 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: deploy/docker/Dockerfile
-          push: true
-          tags: |
-            ${{ steps.meta.outputs.image }}:latest
-            ${{ steps.meta.outputs.image }}:${{ github.sha }}
+      - name: Push
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}
+        run: docker push "$IMAGE"
 
   deploy:
     needs: build
@@ -63,22 +74,21 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Copy docker-compose.yml to server
+      - name: Copy the deploy files to the server
         uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345 # v1.0.0
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USERNAME }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: ${{ secrets.SSH_PORT || 22 }}
-          source: deploy/docker/docker-compose.yml
+          source: deploy/docker/docker-compose.yml,deploy/docker/deploy.sh,deploy/docker/.env.example,deploy/docker/app.env.example
           target: ${{ secrets.SSH_DEPLOY_PATH }}
           strip_components: 2
 
-      - name: Pull and restart on server
+      - name: Deploy on the server
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
         env:
           IMAGE: ${{ needs.build.outputs.image }}
-          IMAGE_TAG: ${{ github.sha }}
           GHCR_USER: ${{ github.repository_owner }}
           GHCR_PAT: ${{ secrets.GHCR_PAT }}
           DEPLOY_PATH: ${{ secrets.SSH_DEPLOY_PATH }}
@@ -87,36 +97,11 @@ jobs:
           username: ${{ secrets.SSH_USERNAME }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: ${{ secrets.SSH_PORT || 22 }}
-          envs: IMAGE,IMAGE_TAG,GHCR_USER,GHCR_PAT,DEPLOY_PATH
+          envs: IMAGE,GHCR_USER,GHCR_PAT,DEPLOY_PATH
           script: |
             set -eu
             echo "$GHCR_PAT" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
-            cd "$DEPLOY_PATH"
-            test -f .env || { echo "Missing $DEPLOY_PATH/.env (see docs/deployment.md)"; exit 1; }
-
-            # Pin the exact commit's image; IMAGE/IMAGE_TAG are read by docker-compose.yml.
-            # Kept in a file so manual runs can reuse the same flags (docs/deployment.md).
-            printf 'IMAGE=%s\nIMAGE_TAG=%s\n' "$IMAGE" "$IMAGE_TAG" > .deploy.env
-            dc() { docker compose --env-file .env --env-file .deploy.env "$@"; }
-
-            dc pull
-            # --remove-orphans: drop containers no longer defined in the compose file.
-            dc up -d --remove-orphans
-
-            # Wait up to 120s for every container's healthcheck (if one is defined).
-            for i in $(seq 1 24); do
-              unhealthy=0
-              for id in $(dc ps -q); do
-                status=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$id")
-                case "$status" in healthy|running) ;; *) unhealthy=1 ;; esac
-              done
-              [ "$unhealthy" -eq 0 ] && break
-              [ "$i" -eq 24 ] && { dc ps; dc logs --tail 100; exit 1; }
-              sleep 5
-            done
-            dc ps
-
-            docker image prune -f
+            sh "$DEPLOY_PATH/deploy.sh" "$IMAGE"
 
       - name: Deployment summary
         if: always()
@@ -126,7 +111,7 @@ jobs:
 
           | Item | Details |
           |------|---------|
-          | **Image** | \`${{ needs.build.outputs.image }}:${{ github.sha }}\` |
+          | **Image** | \`${{ needs.build.outputs.image }}\` |
           | **Ref** | \`${{ github.ref_name }}\` |
           | **Time** | $(date -u +'%Y-%m-%d %H:%M:%S UTC') |
           EOF

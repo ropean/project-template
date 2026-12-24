@@ -13,7 +13,7 @@ docs
 # Unlike .gitignore, patterns match from the root only, hence the **/ prefix.
 **/.env
 **/.env.*
-!**/.env.example
+**/*.env
 **/.dev.vars*
 **/*.pem
 **/*.key
