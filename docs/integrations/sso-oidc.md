@@ -11,7 +11,7 @@ never drift. Read the relevant document in full before writing any auth code.
 
 ## Rules
 
-- **Node and Workers projects use `@ropean/sso-client`**, 0.2.0 or later, pinned to
+- **Node and Workers projects use `@ropean/sso-client`**, newer than 0.1.3, pinned to
   an exact version. Do not hand-roll the protocol.
 
   | App | Import `createSso` from |
