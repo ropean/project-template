@@ -1,21 +1,44 @@
 # Deployment
 
+Follows the [Application Development and Deployment Standard][std]; read it
+before writing the Dockerfile or changing anything in `deploy/`. This page covers
+only what is specific to this repo.
+
 Current target: a VPS running Docker, behind a reverse proxy on the same host.
 Other targets (Cloudflare Workers/Pages, Vercel, ...) go in their own
 `deploy/<target>/` directory next to `deploy/docker/` when a project needs them.
 
+[std]: https://files.ropean.org/STANDARD-DOCS/APP-DEVELOPMENT-AND-DEPLOYMENT.md
+
+## Settings
+
+Two files next to `docker-compose.yml`, each with a committed example:
+
+| File | Holds | Read by | Apply a change |
+|------|-------|---------|----------------|
+| `app.env` | Application settings and secrets | The application, at every start | `docker compose restart` |
+| `.env` | Host port, name suffix, memory and CPU limits, image | Compose only | `docker compose up -d` |
+
+`app.env` belongs to the container user (uid 10001), mode `0400`; `deploy.sh` sets
+this, so edit it with `sudo`. Check it before a restart:
+
+```sh
+docker compose run --rm --no-deps app check-config
+```
+
 ## How it works
 
-`.github/workflows/deploy-ssh-docker.yml`, on push to `release` / `release*`
+`.github/workflows/deploy-ssh-docker.yml`, on push to `release`
 (or manual dispatch):
 
 1. Runs CI (`ci.yml`); deployment stops if any check fails.
-2. Builds `deploy/docker/Dockerfile` (context: repo root) and pushes
-   `ghcr.io/<owner>/<repo>:latest` and `:<commit-sha>` to GHCR.
-3. Copies `deploy/docker/docker-compose.yml` to `SSH_DEPLOY_PATH` on the server.
-4. Writes `.deploy.env` (pins `IMAGE` + `IMAGE_TAG` to the commit), pulls,
-   runs `docker compose up -d --remove-orphans`, then waits up to 120 s for the
-   container healthcheck. On failure it prints `ps` + logs and fails the job.
+2. Builds `deploy/docker/Dockerfile` (context: repo root) and scans the image. With
+   a vulnerability of high severity or above it is not published.
+3. Pushes `ghcr.io/<owner>/<repo>:<commit-sha>` to GHCR. There is no `latest`.
+4. Copies the compose file, `deploy.sh` and the example env files to
+   `SSH_DEPLOY_PATH` and runs `deploy.sh`: pull the image, let it check `app.env`,
+   replace the container, wait up to 120 s until it is healthy. If the pull or the
+   check fails, the running container is not touched.
 
 Deploys of the same repo are queued, never run in parallel.
 
@@ -39,11 +62,12 @@ Optionally add a protection rule on `VPS` (required reviewer) to gate production
 ### Server
 
 1. Docker Engine with the Compose plugin.
-2. `mkdir -p $SSH_DEPLOY_PATH` and create `$SSH_DEPLOY_PATH/.env` from
-   `.env.example` with real values (the deploy fails if it is missing).
-3. Choose an `APP_PORT` no other project on this host uses (`ss -ltn` to check)
+2. Create `$SSH_DEPLOY_PATH`, owned by the SSH user, mode `0700`.
+3. In it, create `.env` (mode `0600`) and `app.env` from the examples in
+   `deploy/docker/`. The deploy fails while one of them is missing.
+4. Choose an `APP_PORT` no other project on this host uses (`ss -ltn` to check)
    and set it in `.env`.
-4. Point the reverse proxy at `127.0.0.1:$APP_PORT`, e.g. Caddy:
+5. Point the reverse proxy at `127.0.0.1:$APP_PORT`, e.g. Caddy:
 
    ```caddyfile
    app.example.com {
@@ -51,33 +75,45 @@ Optionally add a protection rule on `VPS` (required reviewer) to gate production
    }
    ```
 
-## Operations
-
-All commands run in `$SSH_DEPLOY_PATH`. Always pass both env files so the
-pinned image is used:
+## Run the image locally
 
 ```sh
-dc() { docker compose --env-file .env --env-file .deploy.env "$@"; }
-dc ps
-dc logs -f --tail 200
-dc up -d            # apply .env changes (env_file is read at container create)
+cd deploy/docker
+cp .env.example .env && cp app.env.example app.env   # once; both are git-ignored
+docker compose up --build
+```
+
+On Linux, also give `app.env` to the container user:
+`sudo chown 10001:0 app.env && sudo chmod 400 app.env`.
+
+## Operations
+
+All commands run in `$SSH_DEPLOY_PATH`:
+
+```sh
+docker compose ps
+docker compose logs -f --tail 200
 ```
 
 **Rollback** to an earlier commit (every deployed commit has its own tag):
 
 ```sh
-sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=<old-sha>/" .deploy.env
-dc pull && dc up -d
+sh deploy.sh ghcr.io/<owner>/<repo>:<old-sha>
 ```
 
-Or re-run the deploy workflow for an older commit on the `release` branch.
+This does not undo a database migration or a renamed setting. When a release has
+one, write down here what going back takes.
 
-**Backup** the data volume (name = `<compose name>_<volume>`, see `docker volume ls`):
+**Backup** the data volume (`app-data`; the real name is in `docker-compose.yml`).
+Stop the app first, so that a database file is not copied in the middle of a write:
 
 ```sh
-docker run --rm -v app_app-data:/data -v "$PWD":/backup alpine \
+docker compose stop
+docker run --rm -v app-data:/data:ro -v "$PWD":/backup alpine:3.24.4 \
   tar czf /backup/data-$(date +%F).tgz -C /data .
+docker compose start
 ```
 
-Restore with the same command using `tar xzf` into an empty volume while the
-app is stopped.
+Make one right before every deploy that migrates the database. A backup counts only
+once it has been restored somewhere: use the same command with `tar xzf` into an
+empty volume (without `:ro`), and repeat that regularly.

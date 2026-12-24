@@ -1,33 +1,54 @@
-# Production compose file. CI copies it to SSH_DEPLOY_PATH on the server and runs
-#   docker compose --env-file .env --env-file .deploy.env up -d
-# where .deploy.env (written by CI) pins IMAGE and IMAGE_TAG to the deployed commit.
+# Production compose file. The deploy workflow copies it to SSH_DEPLOY_PATH, next to:
+#   .env      compose settings (${...} below)            -> docker compose up -d
+#   app.env   application settings, mounted read-only    -> docker compose restart
+# Application settings never go in `environment:` or `env_file:`: Docker fixes
+# those when the container is created, so a restart would not apply a change.
 #
-# TODO(new project): rename `name`, the service, and the volume; set the
-# container port; adjust the healthcheck to the app's health endpoint and
-# to a tool the image actually has (wget/curl, or the app's own binary).
+# TODO(new project): replace `app` in the names (project, container, volume,
+# network) and set the container port to the image's fixed one. Keep the service
+# name `app`: deploy.sh uses it. For a database, copy the `db` service from the
+# deployment standard (link in docs/deployment.md).
 
-name: app
+name: app${NAME_SUFFIX:-}
 
 services:
   app:
-    image: ${IMAGE:-ghcr.io/owner/repo}:${IMAGE_TAG:-latest}
+    image: ${IMAGE:-app:local}
     build:
       context: ../..
       dockerfile: deploy/docker/Dockerfile
+    container_name: app${NAME_SUFFIX:-}
     restart: unless-stopped
+    # Longer than the application takes to finish open requests on SIGTERM
+    # (REQUEST_TIMEOUT_SECONDS plus a few seconds).
+    stop_grace_period: 70s
     ports:
-      # Bound to 127.0.0.1: the app sits behind a reverse proxy on the host.
-      # Pick an APP_PORT not used by any other project on the same server.
+      # 127.0.0.1 only: published ports bypass the host's firewall, and the app
+      # sits behind a reverse proxy. The right side is the image's fixed port.
       - '127.0.0.1:${APP_PORT:-3000}:3000'
-    env_file: .env
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
     volumes:
-      - app-data:/data
-    healthcheck:
-      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:3000/healthz >/dev/null || exit 1']
-      interval: 30s
-      timeout: 5s
-      start_period: 20s
-      retries: 3
+      - data:/data
+      - type: bind
+        source: ./app.env
+        target: /config/app.env
+        read_only: true
+        # Missing on the host: an error, not an empty directory.
+        bind: { create_host_path: false }
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
+    mem_limit: ${MEM_LIMIT:-256m}
+    memswap_limit: ${MEM_LIMIT:-256m}
+    cpus: ${CPUS:-0.5}
+    pids_limit: 200
+    logging:
+      options: { max-size: '10m', max-file: '3' }
+    networks: [app]
 
 volumes:
-  app-data:
+  data: { name: 'app${NAME_SUFFIX:-}-data' }
+
+networks:
+  app: { name: 'app${NAME_SUFFIX:-}-net' }

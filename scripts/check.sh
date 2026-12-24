@@ -25,14 +25,15 @@ EXCLUDES=":(exclude)**/node_modules/** :(exclude)**/vendor/** :(exclude)**/*.min
 :(exclude)**/*lock.json :(exclude)**/*.lock :(exclude)**/*-lock.yaml :(exclude)**/go.sum"
 
 # List text files, one per line (git decides what is binary via .gitattributes).
+# core.quotePath=false: print non-ASCII names as they are, not as "\344\270...".
 list_text_files() {
   # shellcheck disable=SC2086
   if [ "$MODE" = staged ]; then
     # numstat prints "-<TAB>-" for binary files.
-    git diff --cached --numstat --no-renames --diff-filter=ACMR -- . $EXCLUDES \
+    git -c core.quotePath=false diff --cached --numstat --no-renames --diff-filter=ACMR -- . $EXCLUDES \
       | awk -F '\t' '$1 != "-" { print $3 }'
   else
-    git grep -I -l -e '' -- . $EXCLUDES 2>/dev/null || true
+    git -c core.quotePath=false grep -I -l -e '' -- . $EXCLUDES 2>/dev/null || true
   fi
 }
 
@@ -51,6 +52,14 @@ FILES=$(list_text_files)
 OLD_IFS=$IFS
 IFS='
 '
+
+# Every listed file must be readable; otherwise the checks below would pass on
+# empty input (e.g. names containing quotes or tabs, which git always escapes).
+BAD=""
+for f in $FILES; do
+  show "$f" >/dev/null 2>&1 || BAD="$BAD $f"
+done
+if [ -n "$BAD" ]; then fail "unreadable file (rename it):$BAD"; fi
 
 # 1a. Line endings: LF only (Windows scripts are allowed CRLF, see .gitattributes).
 BAD=""
@@ -84,11 +93,16 @@ if command -v gitleaks >/dev/null 2>&1; then
       fail "secrets (gitleaks): run 'gitleaks git --pre-commit --staged -v' for details"
     fi
   else
-    if gitleaks dir . --redact --no-banner >/dev/null 2>&1; then
+    # Scan a copy of the tracked files, so ignored ones (.env, node_modules) are
+    # not reported.
+    SCAN_DIR=$(mktemp -d)
+    git checkout-index -a --prefix="$SCAN_DIR/"
+    if out=$(cd "$SCAN_DIR" && gitleaks dir . --redact --no-banner -v 2>&1); then
       pass "secrets (gitleaks)"
     else
-      fail "secrets (gitleaks): run 'gitleaks dir . -v' for details"
+      fail "secrets (gitleaks):"; echo "$out"
     fi
+    rm -rf "$SCAN_DIR"
   fi
 else
   skip "secrets (gitleaks not installed; CI will scan)"
@@ -115,6 +129,12 @@ run_step() {
 }
 
 # (no project checks yet)
+
+# ---------------------------------------------------------------------------
+# Reminder only: hooks must be enabled once per clone.
+if [ -z "${CI:-}" ] && [ "$(git config core.hooksPath || true)" != .githooks ]; then
+  skip "git hooks are not enabled; run: git config core.hooksPath .githooks"
+fi
 
 # ---------------------------------------------------------------------------
 echo

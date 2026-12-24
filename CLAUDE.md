@@ -3,9 +3,21 @@
 Guidance for AI coding assistants (Claude Code and others via `AGENTS.md`)
 working in this repository.
 
-> This repo started from `ropean/projects-template`. If the
+> This repo started from `ropean/project-template`. If the
 > [New project checklist](#new-project-checklist) below still has open items,
 > finish them before feature work, then delete the checklist section.
+
+## Standards
+
+Shared standards apply to every project. The [standards index](https://files.ropean.org/STANDARD-DOCS/STANDARDS-INDEX.md)
+lists them and says when to read which. Read the ones that apply before writing
+code; where this file and a standard disagree, the standard wins.
+
+| Working on | Read |
+|------------|------|
+| Configuration, Docker, proxies, uploads, security headers | [Application Development and Deployment](https://files.ropean.org/STANDARD-DOCS/APP-DEVELOPMENT-AND-DEPLOYMENT.md) |
+| HTTP APIs, URLs, error format | [Agent URL Design Rules](https://files.ropean.org/STANDARD-DOCS/AGENT-URL-DESIGN-RULES.md) |
+| Sign-in, sessions, service-to-service auth | `docs/integrations/sso-oidc.md` |
 
 ## Language
 
@@ -25,6 +37,7 @@ working in this repository.
   hook runs it on staged files, and CI runs it on the whole repo. When adding a
   stack-specific tool (linter, formatter, type checker, tests), wire it into
   section 2 of that script so local and CI stay identical.
+- If you change those scripts or `.gitignore`, run `scripts/test-checks.sh` too.
 - Enable the hook once per clone: `git config core.hooksPath .githooks`.
 - Run `scripts/check.sh` before every commit. Never bypass the hook with
   `--no-verify`. Fix the cause instead.
@@ -38,9 +51,12 @@ working in this repository.
 - Commit the lockfile (`pnpm-lock.yaml`, `uv.lock`, `poetry.lock`, `go.sum`,
   `Cargo.lock`, ...) alongside the manifest.
 - This also covers Docker base images (`node:22.11.0-alpine`, never `node:latest`
-  or `node:22`), GitHub Actions (pin a release tag or commit SHA), and tools
-  installed in scripts or CI.
-- Upgrade deliberately (e.g. via Dependabot PRs), never through loose ranges.
+  or `node:22`), GitHub Actions (full commit SHA plus a `# vX.Y.Z` comment,
+  never a moving tag like `@v4`), and tools installed in scripts or CI.
+- Upgrade deliberately (e.g. via Dependabot PRs), never through loose ranges. The
+  README says whether upgrades are automatic or done by hand.
+- CI fails on a known vulnerability of high severity or above (e.g.
+  `pnpm audit --audit-level high`).
 
 ### Stack conventions
 
@@ -67,11 +83,18 @@ Python, gofmt + go vet for Go, rustfmt + clippy for Rust) and wire them in the s
 
 ## Secrets and configuration
 
-- Never commit secrets. `.env` and `.env.*` are git-ignored; `.env.example` is
-  the documented, committed list of every variable the app reads. Update it
-  whenever you add or rename a variable.
-- Configuration comes from environment variables. No hard-coded hosts, ports,
-  or credentials.
+- Never commit secrets. Real env files (`.env`, `.env.*`, `*.env`) are git-ignored;
+  the committed `*.example` next to each lists every setting with a comment and its
+  default. Update it whenever you add or rename a setting.
+- Application settings live in `app.env`, which the app reads from the file named by
+  `CONFIG_FILE` at every start (without it, from the process environment, for local
+  development). `.env` holds compose settings only; the app never reads it.
+- Validate everything at startup: an invalid value, an unknown name or a duplicate
+  stops the app with a message that names the setting, never its value. Never fall
+  back to a default silently. `check-config` does the same check and exits.
+- Sizes in bytes (`*_BYTES`), durations in seconds (`*_SECONDS`), as plain numbers.
+- No hard-coded hosts or credentials. The one constant is the port inside the
+  container.
 - Never print secrets in logs, CI output, or the deploy summary.
 
 ## Authentication (SSO / OIDC)
@@ -87,8 +110,9 @@ VPS + Docker via GitHub Actions; push to `release` to deploy. Details:
 `.github/workflows/deploy-ssh-docker.yml`. New deployment targets go in their
 own `deploy/<target>/` directory.
 
-Runtime conventions: serve `GET /healthz` returning 200, log to stdout/stderr,
-keep persistent state under `/data`, and run as a non-root user in the container.
+Runtime conventions: serve `GET /healthz` returning 200 and only the status, log to
+stdout/stderr, keep persistent state under `/data`, run as uid 10001 on a read-only
+root filesystem, and send the security headers from the app.
 
 ## Git
 
@@ -109,13 +133,22 @@ No `LICENSE` file is committed by default. Decide when the project's visibility 
 
 Work through this after creating a repo from the template, then delete this section.
 
-- [ ] Rewrite `README.md` for this project (purpose, local setup, commands).
+- [ ] Rewrite `README.md` for this project: purpose, local setup, commands, deployment
+      option (A or B in the deployment standard) with the reason, how dependencies are
+      upgraded, and which internet addresses the app calls.
 - [ ] Replace this file's intro with a short project overview: stack, layout, commands.
 - [ ] Pick the stack; add its tooling and wire it into `scripts/check.sh` and `ci.yml`.
-- [ ] Add the stack's ecosystem to `.github/dependabot.yml`.
+- [ ] Add the stack's ecosystem to `.github/dependabot.yml` and its vulnerability check to `ci.yml`.
+- [ ] Turn on vulnerability alerts, which a new repo does not inherit:
+      `gh api -X PUT repos/<owner>/<repo>/vulnerability-alerts`.
 - [ ] Write `deploy/docker/Dockerfile` (placeholder fails on purpose).
-- [ ] In `deploy/docker/docker-compose.yml`: rename `name`, service, and volume;
-      set the container port and healthcheck.
-- [ ] Choose a unique `APP_PORT` for the server and update `.env.example`.
+- [ ] In `deploy/docker/docker-compose.yml`: replace `app` in the project, container,
+      volume and network names (keep the service name) and set the container port.
+- [ ] Choose a unique `APP_PORT` for the server and update `deploy/docker/.env.example`.
+- [ ] Make `deploy/docker/app.env.example` equal to the settings the app reads.
+- [ ] If the project does not run in Docker, delete `deploy/docker/`, `docs/deployment.md`
+      and the deploy workflow, and remove the `docker` entry from `dependabot.yml`.
 - [ ] Add a `LICENSE` per the rules above.
-- [ ] If auth is needed, follow `docs/integrations/sso-oidc.md`.
+- [ ] If auth is needed, follow `docs/integrations/sso-oidc.md`; otherwise delete it.
+- [ ] Before the first release, go through the pre-release checklist at the end of the
+      deployment standard.
