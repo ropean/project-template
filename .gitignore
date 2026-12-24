@@ -149,8 +149,9 @@ Session.vim
 /tags
 
 # ---------------------------------------------------------------------------
-# AI coding assistants (keep shared config, ignore local state)
+# AI coding assistants (ignore personal settings and local state)
 # ---------------------------------------------------------------------------
+.claude/settings.json
 .claude/settings.local.json
 .claude/worktrees/
 CLAUDE.local.md
