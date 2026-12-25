@@ -21,10 +21,13 @@ in [CLAUDE.md](CLAUDE.md).
 | `.github/dependabot.yml` | Monthly updates for Actions and the base image |
 | `CLAUDE.md` / `AGENTS.md` | Rules for AI assistants: English-only repo content, checks, secrets, deploy, license |
 | `docs/deployment.md` | Settings files, secrets, server setup, rollback, backups |
+| `docs/standards/` | The shared standards themselves; new projects delete this copy |
 | `docs/integrations/sso-oidc.md` | Rules for SSO / OIDC sign-in and links to its docs |
 
-The template follows the shared [standards](https://files.ropean.org/STANDARD-DOCS/STANDARDS-INDEX.md):
-deployment, API design and SSO. It links to them instead of copying them.
+The shared [standards](docs/standards/STANDARDS-INDEX.md) for deployment, API design and
+SSO are maintained here, in `docs/standards/`. Every other file links to them by
+absolute URL, so a project created from the template deletes its copy of that folder
+and still follows the current version.
 
 ## Using the template
 

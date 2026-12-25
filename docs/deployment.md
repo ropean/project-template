@@ -8,7 +8,7 @@ Current target: a VPS running Docker, behind a reverse proxy on the same host.
 Other targets (Cloudflare Workers/Pages, Vercel, ...) go in their own
 `deploy/<target>/` directory next to `deploy/docker/` when a project needs them.
 
-[std]: https://files.ropean.org/STANDARD-DOCS/APP-DEVELOPMENT-AND-DEPLOYMENT.md
+[std]: https://github.com/ropean/project-template/blob/main/docs/standards/APP-DEVELOPMENT-AND-DEPLOYMENT.md
 
 ## Settings
 
