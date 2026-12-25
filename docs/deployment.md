@@ -54,7 +54,7 @@ Create an environment named **`VPS`** (Settings -> Environments) with these secr
 | `SSH_USERNAME` | SSH user (must be able to run `docker`) |
 | `SSH_PRIVATE_KEY` | Private key for that user (use a deploy-only key) |
 | `SSH_PORT` | Optional, defaults to 22 |
-| `SSH_DEPLOY_PATH` | Absolute directory on the server, e.g. `/srv/<project>` |
+| `SSH_DEPLOY_PATH` | Absolute directory on the server, `/opt/1panel/apps/<project>` |
 | `GHCR_PAT` | Classic PAT with `read:packages`, used by the server to pull |
 
 Optionally add a protection rule on `VPS` (required reviewer) to gate production.
@@ -64,17 +64,37 @@ Optionally add a protection rule on `VPS` (required reviewer) to gate production
 1. Docker Engine with the Compose plugin.
 2. Create `$SSH_DEPLOY_PATH`, owned by the SSH user, mode `0700`.
 3. In it, create `.env` (mode `0600`) and `app.env` from the examples in
-   `deploy/docker/`. The deploy fails while one of them is missing.
-4. Choose an `APP_PORT` no other project on this host uses (`ss -ltn` to check)
-   and set it in `.env`.
+   `deploy/docker/`. The deploy fails while one of them is missing. The examples hold
+   the local values: set `PUBLIC_ORIGIN` and `OAUTH_ISSUER` to the production ones.
+4. Set `APP_PORT` in `.env`. The default is the project's own port; if it is taken on
+   this host (`ss -ltn`), choose another one.
 5. Point the reverse proxy at `127.0.0.1:$APP_PORT`, e.g. Caddy:
 
    ```caddyfile
-   app.example.com {
-       reverse_proxy 127.0.0.1:3000
+   example-product.cmss.io {
+       reverse_proxy 127.0.0.1:5030
    }
    ```
 
+### Another instance on the same server
+
+The same image can run several times. The workflow deploys only the instance in
+`SSH_DEPLOY_PATH`; the others are set up and updated by hand:
+
+1. Create a second directory next to the first, named after the instance
+   (`/opt/1panel/apps/<project>-staging`, mode `0700`), and copy `docker-compose.yml`,
+   `deploy.sh` and the example env files into it.
+2. In `.env`, set `NAME_SUFFIX=-staging` and an `APP_PORT` of its own **before the first
+   start**. `deploy.sh` stops when another directory already uses the same name.
+3. In `app.env`, set its own `PUBLIC_ORIGIN`, SSO client and secrets, and point e-mails,
+   webhooks and scheduled jobs at test targets.
+4. Start or update it with the image the first instance runs (`IMAGE` in its `.env`):
+   `sh deploy.sh ghcr.io/<owner>/<repo>:<commit-sha>`.
+
+Containers, volumes, networks and cookies then all carry the suffix; the image does not.
+All names: "Names and instances" in the [standard][std].
+
+## Run the image locally
 ## Run the image locally
 
 ```sh
@@ -104,13 +124,13 @@ sh deploy.sh ghcr.io/<owner>/<repo>:<old-sha>
 This does not undo a database migration or a renamed setting. When a release has
 one, write down here what going back takes.
 
-**Backup** the data volume (`app-data`; the real name is in `docker-compose.yml`).
+**Backup** the data volume (`app-data`; with a suffix `app-staging-data`).
 Stop the app first, so that a database file is not copied in the middle of a write:
 
 ```sh
 docker compose stop
 docker run --rm -v app-data:/data:ro -v "$PWD":/backup alpine:3.24.4 \
-  tar czf /backup/data-$(date +%F).tgz -C /data .
+  tar czf /backup/app-data-$(date +%F).tgz -C /data .
 docker compose start
 ```
 

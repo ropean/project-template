@@ -1,6 +1,6 @@
 # project-template
 
-Language-agnostic starting point for new projects. Create a repo from this
+Starting point for new projects: Node / TypeScript by default, usable with any stack. Create a repo from this
 template, then let your AI assistant work through the **New project checklist**
 in [CLAUDE.md](CLAUDE.md).
 
@@ -8,10 +8,13 @@ in [CLAUDE.md](CLAUDE.md).
 
 | Path | Purpose |
 |------|---------|
+| `.template-version` | Version of the template; projects keep it to know what they follow |
+| `CHANGELOG.md` | What changed per version, and how to update an existing project |
 | `.gitignore` | OS (macOS/Windows/Linux), editors/IDEs, AI tools, secrets, common toolchains |
 | `.gitattributes` | LF line endings everywhere, binary file types, generated lockfiles |
 | `.editorconfig` | Charset, indentation, final newline, trailing whitespace |
-| `scripts/check.sh` | One check entry point for the git hook and CI; stack tools plug in here |
+| `.nvmrc` | Node version (24) for the default stack; other stacks delete it |
+| `scripts/check.sh` | All checks (lint, types, format, test, build), one PASS or FAIL line each; run by the git hook and CI |
 | `scripts/test-checks.sh` | Regression tests for the check scripts and ignore rules (run in CI) |
 | `.githooks/pre-commit` | Runs `scripts/check.sh --staged` (`git config core.hooksPath .githooks`) |
 | `.githooks/commit-msg` | Rejects non-English (CJK) commit messages via `scripts/check-commit-msg.sh` |
@@ -34,6 +37,22 @@ and still follows the current version.
 1. On GitHub: **Use this template -> Create a new repository**.
 2. Clone it and run `git config core.hooksPath .githooks`.
 3. Ask the AI assistant to complete the checklist in `CLAUDE.md`.
+
+## Updating an existing project
+
+Tell the AI assistant in that project:
+
+> Update this project to the current template: follow "How to update a project" in
+> https://raw.githubusercontent.com/ropean/project-template/main/CHANGELOG.md
+
+## Releasing a template version
+
+A change that projects should take over goes into `CHANGELOG.md` in the same commit, one
+row per change, with the new number in `.template-version` and a tag `vX.Y.Z`:
+
+- **major:** existing projects have to change something;
+- **minor:** something new that existing projects may take over;
+- **patch:** corrections and wording. No row needed when projects have nothing to do.
 
 ## License
 

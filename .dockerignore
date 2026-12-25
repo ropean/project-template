@@ -21,11 +21,11 @@ docs
 **/node_modules
 vendor
 target
-dist
+**/dist
 build
-coverage
+**/coverage
 data
 tmp
-*.log
+**/*.log
 
 deploy/docker/docker-compose*.yml
