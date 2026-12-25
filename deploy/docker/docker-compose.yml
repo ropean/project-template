@@ -4,10 +4,12 @@
 # Application settings never go in `environment:` or `env_file:`: Docker fixes
 # those when the container is created, so a restart would not apply a change.
 #
-# TODO(new project): replace `app` in the names (project, container, volume,
-# network) and set the container port to the image's fixed one. Keep the service
-# name `app`: deploy.sh uses it. For a database, copy the `db` service from the
-# deployment standard (link in docs/deployment.md).
+# TODO(new project): replace `app` in the names (project, container, volume, network,
+# image, INSTANCE_NAME) with the project's name, keep `${NAME_SUFFIX:-}`, and set the
+# port (both sides) to the project's own. Everything has a fixed name: a new volume or
+# network needs a `name:` too. Keep the service name `app`: deploy.sh uses it. For a
+# database, copy the `db` service from the deployment standard (link in
+# docs/deployment.md).
 
 name: app${NAME_SUFFIX:-}
 
@@ -19,13 +21,16 @@ services:
       dockerfile: deploy/docker/Dockerfile
     container_name: app${NAME_SUFFIX:-}
     restart: unless-stopped
+    # Not a setting: the app builds cookie names and the like from it.
+    environment:
+      INSTANCE_NAME: app${NAME_SUFFIX:-}
     # Longer than the application takes to finish open requests on SIGTERM
     # (REQUEST_TIMEOUT_SECONDS plus a few seconds).
     stop_grace_period: 70s
     ports:
       # 127.0.0.1 only: published ports bypass the host's firewall, and the app
       # sits behind a reverse proxy. The right side is the image's fixed port.
-      - '127.0.0.1:${APP_PORT:-3000}:3000'
+      - '127.0.0.1:${APP_PORT:-5030}:5030'
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m

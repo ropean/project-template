@@ -12,6 +12,10 @@ updates:
     directory: /deploy/docker
     schedule:
       interval: monthly
+    # The Node major version is changed by hand (see CLAUDE.md).
+    ignore:
+      - dependency-name: node
+        update-types: ['version-update:semver-major']
 
   # TODO(new project): add the stack's ecosystem, e.g.
   # - package-ecosystem: npm        # also covers pnpm and bun lockfiles
@@ -21,3 +25,6 @@ updates:
   #   groups:
   #     minor-and-patch:
   #       update-types: [minor, patch]
+  #   ignore:
+  #     - dependency-name: '@types/node'
+  #       update-types: ['version-update:semver-major']

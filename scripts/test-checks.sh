@@ -57,6 +57,30 @@ for name in plain.txt "with space.txt" "$CJK.txt"; do
   rm -- "$name"
 done
 
+echo "Output"
+printf 'trailing  \n' > secret-name.txt
+git add secret-name.txt
+expect_fail "failure hides the details" sh -c 'scripts/check.sh | grep -q secret-name'
+expect_pass "--verbose shows them" sh -c 'scripts/check.sh --verbose | grep -q secret-name'
+git rm -q --cached secret-name.txt
+rm secret-name.txt
+expect_fail "unknown option" scripts/check.sh --unknown
+
+# A stand-in for pnpm: fails for the script named in $BROKEN, always printing noise.
+mkdir "$TMP/bin"
+printf '#!/bin/sh\necho "noise from $3"\n[ "$3" != "${BROKEN:-}" ]\n' > "$TMP/bin/pnpm"
+chmod +x "$TMP/bin/pnpm"
+PATH="$TMP/bin:$PATH"
+echo '{}' > package.json
+expect_pass "Node checks pass" scripts/check.sh
+for name in lint type:check format:check test build; do
+  expect_pass "own line: $name" sh -c "scripts/check.sh | grep -q 'PASS.* $name '"
+  expect_fail "stops the commit: $name" env BROKEN="$name" scripts/check.sh --staged
+done
+expect_fail "failed tool stays silent" sh -c 'BROKEN=test scripts/check.sh | grep -q noise'
+expect_pass "--verbose shows its output" sh -c 'BROKEN=test scripts/check.sh --verbose | grep -q "noise from test"'
+rm package.json
+
 echo "Ignore rules"
 for path in .env apps/api/.env.local deploy/docker/app.env db.env .dev.vars apps/api/.dev.vars.production \
   dist/a.js apps/web/dist/a.js packages/a/build/a.js apps/web/coverage/a tags logs/a; do
