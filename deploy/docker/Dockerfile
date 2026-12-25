@@ -36,5 +36,5 @@
 #     CMD ["node", "dist/healthcheck.js"]     # a script of the app, not curl or wget
 #   ENTRYPOINT ["node", "dist/main.js"]       # exec form, so that SIGTERM arrives
 
-FROM alpine:3.24.4
+FROM alpine:3.25.1
 RUN echo "deploy/docker/Dockerfile is still the template placeholder." >&2 && exit 1
