@@ -9,14 +9,14 @@ working in this repository.
 
 ## Standards
 
-Shared standards apply to every project. The [standards index](https://files.ropean.org/STANDARD-DOCS/STANDARDS-INDEX.md)
+Shared standards apply to every project. The [standards index](https://raw.githubusercontent.com/ropean/project-template/main/docs/standards/STANDARDS-INDEX.md)
 lists them and says when to read which. Read the ones that apply before writing
 code; where this file and a standard disagree, the standard wins.
 
 | Working on | Read |
 |------------|------|
-| Configuration, Docker, proxies, uploads, security headers | [Application Development and Deployment](https://files.ropean.org/STANDARD-DOCS/APP-DEVELOPMENT-AND-DEPLOYMENT.md) |
-| HTTP APIs, URLs, error format | [Agent URL Design Rules](https://files.ropean.org/STANDARD-DOCS/AGENT-URL-DESIGN-RULES.md) |
+| Configuration, Docker, proxies, uploads, security headers | [Application Development and Deployment](https://raw.githubusercontent.com/ropean/project-template/main/docs/standards/APP-DEVELOPMENT-AND-DEPLOYMENT.md) |
+| HTTP APIs, URLs, error format | [Agent URL Design Rules](https://raw.githubusercontent.com/ropean/project-template/main/docs/standards/AGENT-URL-DESIGN-RULES.md) |
 | Sign-in, sessions, service-to-service auth | `docs/integrations/sso-oidc.md` |
 
 ## Language
@@ -137,6 +137,8 @@ Work through this after creating a repo from the template, then delete this sect
       option (A or B in the deployment standard) with the reason, how dependencies are
       upgraded, and which internet addresses the app calls.
 - [ ] Replace this file's intro with a short project overview: stack, layout, commands.
+- [ ] Delete `docs/standards/`: the standards are maintained in `ropean/project-template` only,
+      and the links in this file and in `docs/deployment.md` already point there.
 - [ ] Pick the stack; add its tooling and wire it into `scripts/check.sh` and `ci.yml`.
 - [ ] Add the stack's ecosystem to `.github/dependabot.yml` and its vulnerability check to `ci.yml`.
 - [ ] Turn on vulnerability alerts, which a new repo does not inherit:
