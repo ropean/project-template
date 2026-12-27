@@ -7,6 +7,9 @@ updates:
     groups:
       actions:
         patterns: ['*']
+    # build.yml, deploy.yml and scan.yml are Project Hub's, taken over unchanged.
+    ignore:
+      - dependency-name: 'ropean/github-actions*'
 
   - package-ecosystem: docker
     directory: /deploy/docker

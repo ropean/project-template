@@ -65,7 +65,8 @@ code; where this file and a standard disagree, the standard wins.
   `Cargo.lock`, ...) alongside the manifest.
 - This also covers Docker base images (`node:24.24.0-trixie-slim`, never `node:latest`
   or `node:24`), GitHub Actions (full commit SHA plus a `# vX.Y.Z` comment,
-  never a moving tag like `@v4`), and tools installed in scripts or CI.
+  never a moving tag like `@v4`), and tools installed in scripts or CI. The one exception
+  is `ropean/github-actions@v1` in the hub's workflow files: the owner moves that tag.
 - Upgrade deliberately (e.g. via Dependabot PRs), never through loose ranges. The
   README says whether upgrades are automatic or done by hand.
 - CI fails on a known vulnerability of high severity or above (e.g.
@@ -94,8 +95,10 @@ before writing code.
   When the app needs system packages at run time (e.g. ffmpeg), the final stage is
   `node:24.24.0-trixie-slim` too, with npm, npx, corepack and yarn removed. The digests are in
   `deploy/docker/Dockerfile`.
-- Package manager: **pnpm 10**, `"packageManager": "pnpm@10.33.0"` in `package.json`. CI and
-  the Dockerfile take the version from there.
+- Package manager: **pnpm 10**, the globally installed one. No `packageManager` field in
+  `package.json`: with it, pnpm switches to that version. CI and the image have no global pnpm,
+  so `10.34.10` is written there: `version:` of `pnpm/action-setup` in the workflows and
+  `npm install -g pnpm@10.34.10` in the Dockerfile. Raise both together.
 - Lint with **oxlint** and format with **oxfmt** (oxc). Do not add ESLint, Prettier or Biome.
 - Test with **Vitest**.
 - Web UI: **Preact** built with **Vite**. Any other framework, React included, needs the
@@ -170,10 +173,20 @@ around it.
 
 ## Deployment
 
-VPS + Docker via GitHub Actions; push to `release` to deploy. Details:
-`docs/deployment.md`. Files: `deploy/docker/` and
-`.github/workflows/deploy-ssh-docker.yml`. New deployment targets go in their
-own `deploy/<target>/` directory.
+Everything is deployed through **Project Hub**, the owner's deployment center, whatever the
+kind of target. Before touching anything about deployment, read `docs/deployment.md` and, as
+it says, the hub's guide for the project's target. On how to deploy, the guide wins over the
+files in this repo, which are an example (an application on a server); on the application
+itself (ports, names, settings, image), the deployment standard wins.
+
+- Do not write another deploy script or workflow, and never deploy over SSH by hand.
+- `build.yml`, `deploy.yml` and `scan.yml` are the hub's files: do not edit or reformat them.
+- **Order:** the owner sets the project up in the hub first; only then push to `release`.
+- `release` only gets commits from `main` whose CI has passed: the build does not run the checks.
+- Never start `deploy.yml` by hand, and create none of its secrets: the hub does both.
+- Reading the guide takes the project's deploy key, which the owner assigns: ask for it when it
+  is missing. Deploy keys (`phk_...`) are secrets. Do not ask for the server key: it can read
+  every setting of the project and stays on the server.
 
 Names: everything is called `<project>${NAME_SUFFIX:-}`, by default without a suffix, so
 that one image can run as several instances: containers, volumes, networks, the server
@@ -225,8 +238,12 @@ Work through this after creating a repo from the template, then delete this sect
       standard), tell the owner, and set them in the compose file, `Dockerfile`,
       `.env.example`, `app.env.example`, `docs/deployment.md`, the dev server and the README.
 - [ ] Make `deploy/docker/app.env.example` equal to the settings the app reads.
-- [ ] If the project does not run in Docker, delete `deploy/docker/`, `docs/deployment.md`
-      and the deploy workflow, and remove the `docker` entry from `dependabot.yml`.
+- [ ] Ask the owner which target in Project Hub the project gets, and read its guide
+      (`docs/deployment.md`). Not Server (SSH): delete `deploy/docker/`, `build.yml`,
+      `deploy.yml`, `scan.yml` and the `docker` entry in `dependabot.yml`, and the example
+      in `docs/deployment.md`.
+- [ ] Give the owner the list of what to set up in the hub (the guide says what), and do not
+      push to `release` before they say it is done.
 - [ ] Add a `LICENSE` per the rules above.
 - [ ] If auth is needed, follow `docs/integrations/sso-oidc.md` and sign in locally through
       `auth-dev.<domain>` before calling it done; otherwise delete that file.

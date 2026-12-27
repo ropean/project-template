@@ -19,11 +19,11 @@ in [CLAUDE.md](CLAUDE.md).
 | `.githooks/pre-commit` | Runs `scripts/check.sh --staged` (`git config core.hooksPath .githooks`) |
 | `.githooks/commit-msg` | Rejects non-English (CJK) commit messages via `scripts/check-commit-msg.sh` |
 | `.github/workflows/ci.yml` | Runs `scripts/check.sh`, the commit-message check, and a gitleaks secret scan |
-| `.github/workflows/deploy-ssh-docker.yml` | `release` branch -> scanned GHCR image -> VPS via SSH + Docker Compose |
-| `deploy/docker/` | Dockerfile (placeholder), locked-down compose file, `deploy.sh`, example env files |
+| `.github/workflows/build.yml`, `deploy.yml`, `scan.yml` | Project Hub's workflows for Docker, unchanged: `release` branch -> scanned image -> server |
+| `deploy/docker/` | Dockerfile (placeholder), locked-down compose file, example env files |
 | `.github/dependabot.yml` | Monthly updates for Actions and the base image |
 | `CLAUDE.md` / `AGENTS.md` | Rules for AI assistants: English-only repo content, checks, secrets, deploy, license |
-| `docs/deployment.md` | Settings files, secrets, server setup, rollback, backups |
+| `docs/deployment.md` | Deploying through Project Hub: where the current rules are, and Docker as the example |
 | `docs/standards/` | The shared standards themselves; new projects delete this copy |
 | `docs/integrations/sso-oidc.md` | Rules for SSO / OIDC sign-in and links to its docs |
 
@@ -50,9 +50,15 @@ Tell the AI assistant in that project:
 A change that projects should take over goes into `CHANGELOG.md` in the same commit, one
 row per change, with the new number in `.template-version` and a tag `vX.Y.Z`:
 
-- **major:** existing projects have to change something;
-- **minor:** something new that existing projects may take over;
-- **patch:** corrections and wording. No row needed when projects have nothing to do.
+- **patch** (`0.0.5` to `0.0.6`): the usual step, also when existing projects have to change
+  something: the rows say what, and for whom;
+- **minor and major** (`0.1.0`, `1.0.0`): only when the owner decides so.
+
+Collect changes: everything since the last tag belongs to one version, so a number that is
+not released yet is not raised again.
+
+The three Project Hub workflows are copies. When the hub reports one as outdated, download
+it from the hub, replace the copy here unchanged and release a new version.
 
 ## License
 

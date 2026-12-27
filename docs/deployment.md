@@ -1,128 +1,111 @@
 # Deployment
 
-Follows the [Application Development and Deployment Standard][std]; read it
-before writing the Dockerfile or changing anything in `deploy/`. This page covers
-only what is specific to this repo.
+Every project is deployed through **Project Hub**, the owner's deployment center, whatever it
+is and wherever it runs. The hub keeps the settings, runs the queue, shows every deploy and
+has the rules for each kind of target.
 
-Current target: a VPS running Docker, behind a reverse proxy on the same host.
-Other targets (Cloudflare Workers/Pages, Vercel, ...) go in their own
-`deploy/<target>/` directory next to `deploy/docker/` when a project needs them.
+## Read the current rules first
+
+The hub's guides are always current. Read the one for the project's target before touching
+anything about deployment. Reading takes the project's deploy key, which the owner assigns;
+the `read` permission is enough:
+
+```sh
+# PROJECT_HUB_DEPLOY_KEY: from the owner, in the environment only
+hub() { curl -fsS -H "Authorization: Bearer $PROJECT_HUB_DEPLOY_KEY" -H "Project-Hub-Version: 0.0.1" "https://pm.ropean.org/api/deploy$1"; }
+hub '?format=md'                     # the project: target, next steps, what is live
+hub '/guide?format=md'               # the guide for its target
+hub '/changelog?format=md'           # what changed in the rules
+```
+
+Another kind of target: `/guide?kind=<kind>&format=md`.
+
+| Kind | Target |
+|------|--------|
+| `github` | Server (SSH): an application in Docker |
+| `cloudflare` | Cloudflare Pages: a static site |
+| `workers` | Cloudflare Workers: a static site |
+| `receiver` | Site receiver: a static site on a client's web server |
+
+- **No key yet:** ask the owner for the project's key. Do not work from memory or from the
+  files here alone.
+- **The key is a secret:** never in a file, a commit, a log or a URL. A refused key: ask the
+  owner. Never guess or try another, wrong keys lock the network out.
+- **The owner chooses the target** and creates the project in the hub. Ask when it is not
+  settled; do not choose for them.
+- **How to deploy: the guide wins** over the files in this repository, which are an example of
+  it (Server (SSH)). **The application itself** (ports, names, settings, image, compose): the
+  [Application Development and Deployment Standard][std] wins. Tell the owner about any
+  difference you find.
+- `0.0.1` above is the version of the hub's rules this page was written for.
 
 [std]: https://github.com/ropean/project-template/blob/main/docs/standards/APP-DEVELOPMENT-AND-DEPLOYMENT.md
 
-## Settings
+## Example: an application on a server
 
-Two files next to `docker-compose.yml`, each with a committed example:
+The files are in this repository: `deploy/docker/`, and the hub's workflows `build.yml`,
+`deploy.yml` and `scan.yml`, which stay unchanged. A project with another target deletes them
+and takes the workflow file its guide names. What follows adds to the guide.
 
-| File | Holds | Read by | Apply a change |
-|------|-------|---------|----------------|
-| `app.env` | Application settings and secrets | The application, at every start | `docker compose restart` |
-| `.env` | Host port, name suffix, memory and CPU limits, image | Compose only | `docker compose up -d` |
+### Deploying
 
-`app.env` belongs to the container user (uid 10001), mode `0400`; `deploy.sh` sets
-this, so edit it with `sudo`. Check it before a restart:
+A push to `release` builds and deploys. `release` only gets commits from `main` whose CI has
+passed, because `build.yml` scans the image but does not run the checks:
 
 ```sh
-docker compose run --rm --no-deps app check-config
+git fetch origin
+gh run list --workflow ci.yml --commit "$(git rev-parse origin/main)"   # success?
+git push origin origin/main:release
 ```
 
-## How it works
+Where the GitHub plan allows it, a ruleset for `release` that requires the CI's status checks
+enforces this.
 
-`.github/workflows/deploy-ssh-docker.yml`, on push to `release`
-(or manual dispatch):
+The example env files hold the local values. In the hub, `PUBLIC_ORIGIN` and `OAUTH_ISSUER`
+get the production ones.
 
-1. Runs CI (`ci.yml`); deployment stops if any check fails.
-2. Builds `deploy/docker/Dockerfile` (context: repo root) and scans the image. With
-   a vulnerability of high severity or above it is not published.
-3. Pushes `ghcr.io/<owner>/<repo>:<commit-sha>` to GHCR. There is no `latest`.
-4. Copies the compose file, `deploy.sh` and the example env files to
-   `SSH_DEPLOY_PATH` and runs `deploy.sh`: pull the image, let it check `app.env`,
-   replace the container, wait up to 120 s until it is healthy. If the pull or the
-   check fails, the running container is not touched.
+The reverse proxy points at `127.0.0.1:$APP_PORT`, e.g. Caddy:
 
-Deploys of the same repo are queued, never run in parallel.
+```caddyfile
+example-product.cmss.io {
+    reverse_proxy 127.0.0.1:5030
+}
+```
 
-## One-time setup
+### Moving a live project
 
-### GitHub
+Volumes keep their data only under their old names:
 
-Create an environment named **`VPS`** (Settings -> Environments) with these secrets:
+- the deploy path in the hub is the folder the project already runs from;
+- project, container, volume and network names, ports and the image's uid stay the same;
+- the owner imports the current `.env` and `app.env` into the hub, without `IMAGE`;
+- back up the data volume before the first deploy.
 
-| Secret | Value |
-|--------|-------|
-| `SSH_HOST` | Server hostname or IP |
-| `SSH_USERNAME` | SSH user (must be able to run `docker`) |
-| `SSH_PRIVATE_KEY` | Private key for that user (use a deploy-only key) |
-| `SSH_PORT` | Optional, defaults to 22 |
-| `SSH_DEPLOY_PATH` | Absolute directory on the server, `/opt/1panel/apps/<project>` |
-| `GHCR_PAT` | Classic PAT with `read:packages`, used by the server to pull |
-
-Optionally add a protection rule on `VPS` (required reviewer) to gate production.
-
-### Server
-
-1. Docker Engine with the Compose plugin.
-2. Create `$SSH_DEPLOY_PATH`, owned by the SSH user, mode `0700`.
-3. In it, create `.env` (mode `0600`) and `app.env` from the examples in
-   `deploy/docker/`. The deploy fails while one of them is missing. The examples hold
-   the local values: set `PUBLIC_ORIGIN` and `OAUTH_ISSUER` to the production ones.
-4. Set `APP_PORT` in `.env`. The default is the project's own port; if it is taken on
-   this host (`ss -ltn`), choose another one.
-5. Point the reverse proxy at `127.0.0.1:$APP_PORT`, e.g. Caddy:
-
-   ```caddyfile
-   example-product.cmss.io {
-       reverse_proxy 127.0.0.1:5030
-   }
-   ```
-
-### Another instance on the same server
-
-The same image can run several times. The workflow deploys only the instance in
-`SSH_DEPLOY_PATH`; the others are set up and updated by hand:
-
-1. Create a second directory next to the first, named after the instance
-   (`/opt/1panel/apps/<project>-staging`, mode `0700`), and copy `docker-compose.yml`,
-   `deploy.sh` and the example env files into it.
-2. In `.env`, set `NAME_SUFFIX=-staging` and an `APP_PORT` of its own **before the first
-   start**. `deploy.sh` stops when another directory already uses the same name.
-3. In `app.env`, set its own `PUBLIC_ORIGIN`, SSO client and secrets, and point e-mails,
-   webhooks and scheduled jobs at test targets.
-4. Start or update it with the image the first instance runs (`IMAGE` in its `.env`):
-   `sh deploy.sh ghcr.io/<owner>/<repo>:<commit-sha>`.
-
-Containers, volumes, networks and cookies then all carry the suffix; the image does not.
-All names: "Names and instances" in the [standard][std].
-
-## Run the image locally
-## Run the image locally
+### Run the image locally
 
 ```sh
 cd deploy/docker
 cp .env.example .env && cp app.env.example app.env   # once; both are git-ignored
-docker compose up --build
+docker compose up -d --build
+docker compose run --rm --no-deps app check-config    # accepts app.env
+docker compose ps                                     # healthy
 ```
 
 On Linux, also give `app.env` to the container user:
 `sudo chown 10001:0 app.env && sudo chmod 400 app.env`.
 
-## Operations
+### Operations
 
-All commands run in `$SSH_DEPLOY_PATH`:
+In the project's folder on the server:
 
 ```sh
 docker compose ps
 docker compose logs -f --tail 200
 ```
 
-**Rollback** to an earlier commit (every deployed commit has its own tag):
-
-```sh
-sh deploy.sh ghcr.io/<owner>/<repo>:<old-sha>
-```
-
-This does not undo a database migration or a renamed setting. When a release has
-one, write down here what going back takes.
+**Rollback:** in the hub, on the project's GitHub card, build the older commit by its SHA; it
+is queued and deployed like any other. This does not undo a database migration or a renamed
+setting. When a release has one, write down here what going back takes.
 
 **Backup** the data volume (`app-data`; with a suffix `app-staging-data`).
 Stop the app first, so that a database file is not copied in the middle of a write:

@@ -11,13 +11,18 @@
 #   - No VOLUME: without a mount it creates volumes with random names.
 #   - No ENV for application settings: the app reads the file named by CONFIG_FILE
 #     at every start.
-#   - `<entrypoint> check-config` validates that file and exits; deploy.sh runs it.
+#   - `<entrypoint> check-config` validates that file and exits: 0, or not 0 with
+#     the reason, never a value. The label in docker-compose.yml names it.
+#   - USER is a number: the deploy gives the mounted env files to it.
+#   - No package manager in the final image: the scan of the build refuses its
+#     vulnerable packages.
 #   - On SIGTERM, finish open requests, then exit.
 #
 # Node projects use these images, not Alpine (why: CLAUDE.md). Both have the Node version
 # in .nvmrc; change all three together.
 #
 #   FROM node:24.24.0-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6 AS build
+#   RUN npm install -g pnpm@10.34.10          # package.json names no version
 #   RUN mkdir -p /out/data                    # distroless has no shell to do it
 #
 #   FROM gcr.io/distroless/nodejs24-debian13@sha256:5fdb66b60fd1637afb585b529db7d4a3c58df77d6deecae93e6fb918844497fe

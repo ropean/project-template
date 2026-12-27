@@ -4,13 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-  # Lets deploy-ssh-docker.yml gate deployment on the same checks.
-  workflow_call:
-    inputs:
-      called:
-        description: Always true when called from another workflow; unset otherwise.
-        type: boolean
-        default: true
 
 permissions:
   contents: read
@@ -28,6 +21,7 @@ jobs:
       # Add the stack's toolchain setup here (before scripts/check.sh), pinned to a
       # commit SHA like the actions in this file, e.g. for Node:
       #   - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      #     with: { version: 10.34.10 }
       #   - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       #     with: { node-version-file: .nvmrc, cache: pnpm }
       #   - run: pnpm install --frozen-lockfile
@@ -40,9 +34,6 @@ jobs:
         run: scripts/test-checks.sh
 
   commit-messages:
-    # Skipped when called from the deploy workflow. (github.event_name cannot tell:
-    # a called workflow sees the caller's event.)
-    if: ${{ !inputs.called }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

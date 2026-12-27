@@ -1,6 +1,6 @@
 # Application Development and Deployment Standard (Code Level)
 
-Version 1.5 · Dec 25, 2026 · @ropean
+Version 1.6 · Dec 26, 2026 · @ropean
 
 An application must run behind any reverse proxy or CDN left at its default settings: parameters come only from the application's configuration, and containers get the least privilege by default.
 
@@ -81,7 +81,7 @@ One value names everything that belongs to an instance: **the instance name, `<p
 Paths inside a container are the same in every project and never carry a suffix: `/app` the program, `/config/app.env` the settings, `/data` everything that must survive (with subdirectories such as `/data/uploads`), `/tmp` scratch space.
 
 - **One source for the suffix:** compose passes the instance name to every application container as `INSTANCE_NAME: myapp${NAME_SUFFIX:-}` under `environment:`. The application builds cookie names and the like from it and has no setting of its own for them, so nobody has to keep two values equal. Without it (local development) it is the project's name, a constant in the code. It is not an application setting: `app.env` must not contain it.
-- **The suffix** is a hyphen, then lowercase letters and digits: `-staging`, `-2`. The deploy script refuses anything else.
+- **The suffix** is a hyphen, then lowercase letters and digits: `-staging`, `-2`. Set it before the first deploy of a second instance: without it, that deploy replaces the containers of the first one and uses its data.
 - **The suffix is chosen once,** before the first start. Changing it later starts with new, empty volumes; the old ones stay under the old name.
 - **What each instance needs besides the suffix,** because it cannot be derived: its own directory with the compose file, `.env` and `app.env`; `APP_PORT`; `PUBLIC_ORIGIN` and the SSO client registered for it; its own secrets (`SESSION_SECRET` and the like).
 - **Shared services outside the compose project** are kept apart by the instance name too: a database and its role on a shared server (`myapp_staging`, with underscores), the key prefix in Redis, the folder in an R2 or S3 bucket (`myapp-staging/`), the names of backup files.
@@ -104,7 +104,7 @@ After an application setting is changed, `docker restart <container>` (or `docke
 - **Readable by the container user only:** the file on the host belongs to the uid the image runs as, with mode `0400`; a file only root can read stops a non-root application at startup. The deploy sets this; by hand: `chown 10001:0 app.env && chmod 400 app.env`.
 - **One syntax:** one `NAME=value` per line. In double quotes, `\` escapes the next character (`\n`, `\r`, `\t` as usual); in single quotes everything is literal; without quotes the value is trimmed and ` #` starts a comment. `$` is always an ordinary character: nothing is substituted, unlike in the files compose reads. Whatever writes the file quotes by the same rules, so a value containing `$`, `"`, `#` or `\` arrives unchanged; a test covers the round trip.
 - **Nothing passes silently:** a name the application does not know, a name set twice and a line that is not `NAME=value` are startup errors. The message names the setting or the line, never a value.
-- **Check before restarting:** the application has a `check-config` command that validates the file and exits, changing nothing: `docker compose run --rm --no-deps app <command> check-config`. Not `docker exec`: an editor that replaces the file leaves the running container with the old one.
+- **Check before restarting:** the application has a `check-config` command that validates the file and exits, changing nothing: `docker compose run --rm --no-deps app <command> check-config`. Not `docker exec`: an editor that replaces the file leaves the running container with the old one. The label `project-hub.check-config: <command>` on the service names it for the deploy, which runs it with the new image before it replaces the container.
 - **One source:** compose does not pass application settings through `environment:` or `env_file:`, and the Dockerfile does not set them with `ENV`; both are kept for values fixed by the image or the compose layout (the data directory, `NODE_ENV`, `INSTANCE_NAME`), which nobody edits per deployment. A setting found both in the file and in the process environment is a startup error, so a stale value fixed at creation can never shadow an edit.
 - **Missing file:** the mount sets `create_host_path: false`, so `docker compose up` fails before it touches the running container. Without it (as in the short form `./app.env:/config/app.env:ro`) Docker creates an empty directory in the file's place, and adding the file later is not enough: the container must be made again. The application also reports a missing or unreadable file, saying which one to create (copy it from `app.env.example`).
 - **Derived configuration is rendered at start:** anything generated from the settings (the nginx conf in option A, client config files, the published limits) is rendered by the entrypoint or the application at every start, into `/tmp` or `/data`, never at build time.
@@ -200,6 +200,7 @@ The compose file shipped with the project is locked down by default and opens on
 - **Names:** project, containers, volumes and networks have the names in "Names and instances", written out in the compose file (`name:`, `container_name:`).
 - **No volumes with random names:** many third-party images declare a `VOLUME`; mount a named volume at exactly that path (`docker image inspect --format '{{.Config.Volumes}}' <image>`). It can move between versions: `postgres` has `/var/lib/postgresql/data` up to 17 and `/var/lib/postgresql` from 18. After the first start, no container may have a volume whose name is 64 hexadecimal digits.
 - **One-off containers clean up after themselves:** `docker run --rm` (or `docker rm -v`) also for a quick `psql` or `pg_dump`. Otherwise the `VOLUME` of the image leaves an empty volume with a random name behind each time. Prefer `docker exec` in the running database container.
+- **The image:** `image: ${APP_IMAGE:-<project>:local}` on every service that runs the project's image, and on no other. The deploy writes `APP_IMAGE` into `.env`.
 - **Two env files:** `.env` beside the compose file is read by compose itself for `${…}` substitution (compose layer); `app.env` is mounted into the container for the application (server layer). Application settings never appear in `environment:` or `env_file:` of the application service.
 - **Several applications in one project:** each application service has its own env file, mounted only into that service (e.g. `hub.env`, `agent.env`), as `/config/app.env`; what this document says about `app.env` holds for each of them, and `.env` stays the only compose-layer file. With several compose files, `docker-compose.yml` is the entry point (`include:`), and `COMPOSE_FILE` in `.env` selects a part of them (e.g. `COMPOSE_FILE=docker-compose.hub.yml`).
 - **Third-party services get their own file:** a database reads `db.env`, holding only its own values (`POSTGRES_*`), never the application's `app.env` with all its secrets.
@@ -212,7 +213,7 @@ name: myapp${NAME_SUFFIX:-}
 
 services:
   app:
-    image: ghcr.io/owner/myapp:1.0.0
+    image: ${APP_IMAGE:-myapp:local} # the deploy writes APP_IMAGE into .env
     container_name: myapp${NAME_SUFFIX:-}
     restart: unless-stopped
     # Not a setting: cookie names and the like are built from it.
@@ -348,6 +349,7 @@ Tick every item before each application is redeployed.
 
 | Version | Date | Changes |
 | --- | --- | --- |
+| 1.6 | Dec 26, 2026 | The project's image is `${APP_IMAGE:-<project>:local}` in the compose file, written into `.env` by the deploy. The label `project-hub.check-config` names the command that checks the settings |
 | 1.5 | Dec 25, 2026 | New section "Port numbers": public port from `5030`, backends from `8030`. New section "Names and instances": one suffix names the directory, containers, volumes, networks and cookies (`INSTANCE_NAME`); rules for several containers. Containers address each other by service name. No `VOLUME` in the Dockerfile and no volumes with random names. The base image is pinned to an exact version; a minor version is no longer enough |
 | 1.4 | Dec 25, 2026 | The document lives in `ropean/project-template`, under `docs/standards/`; links between the standards are relative. No rule changed |
 | 1.3 | Dec 22, 2026 | `app.env` is mounted at `/config/app.env` instead of `/app/.env`, with `create_host_path: false`; its syntax is defined here instead of following compose; unknown names are errors; `CONFIG_FILE` and `check-config`. Fixed uid `10001`, and the owner of `/data`. `stop_grace_period`. Databases locked down, with an account of its own for the application. Permissions of the files on the host. New section "Data and rollback" |
