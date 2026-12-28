@@ -30,6 +30,12 @@ project up to date. A project's own version is in its `.template-version`.
 "For": **All** · **Node** · **SSO** (has sign-in) · **Docker** (deployed with it) ·
 **New** (new projects only; existing ones keep what they have).
 
+## 0.0.6 (2026-12-28)
+
+| # | For | Do | Read |
+|---|-----|----|------|
+| 1 | All | Reading Project Hub's guide takes a deploy key with the `deploy` permission, not `read` alone, and the commands send `Project-Hub-Version: 0.1.2`. Take over the section; ask the owner for such a key if the project's is refused | [deployment.md: Read the current rules first](docs/deployment.md#read-the-current-rules-first) |
+
 ## 0.0.5 (2026-12-27)
 
 Deployment goes through Project Hub, the owner's deployment center.

@@ -7,12 +7,15 @@ has the rules for each kind of target.
 ## Read the current rules first
 
 The hub's guides are always current. Read the one for the project's target before touching
-anything about deployment. Reading takes the project's deploy key, which the owner assigns;
-the `read` permission is enough:
+anything about deployment. Reading takes the project's deploy key, which the owner assigns,
+with the `deploy` permission: `read` (every key has it) covers only the overview and the
+changelog, not the guide, the workflow files or the overview's `setup`. `deploy` also lets
+the key publish, so ask for `read` and `deploy` only, never `env` or `queue` (the server's
+key):
 
 ```sh
 # PROJECT_HUB_DEPLOY_KEY: from the owner, in the environment only
-hub() { curl -fsS -H "Authorization: Bearer $PROJECT_HUB_DEPLOY_KEY" -H "Project-Hub-Version: 0.0.1" "https://pm.ropean.org/api/deploy$1"; }
+hub() { curl -fsS -H "Authorization: Bearer $PROJECT_HUB_DEPLOY_KEY" -H "Project-Hub-Version: 0.1.2" "https://pm.ropean.org/api/deploy$1"; }
 hub '?format=md'                     # the project: target, next steps, what is live
 hub '/guide?format=md'               # the guide for its target
 hub '/changelog?format=md'           # what changed in the rules
@@ -26,6 +29,7 @@ Another kind of target: `/guide?kind=<kind>&format=md`.
 | `cloudflare` | Cloudflare Pages: a static site |
 | `workers` | Cloudflare Workers: a static site |
 | `receiver` | Site receiver: a static site on a client's web server |
+| `workflow` | The repository's own GitHub workflow deploys it |
 
 - **No key yet:** ask the owner for the project's key. Do not work from memory or from the
   files here alone.
@@ -37,7 +41,7 @@ Another kind of target: `/guide?kind=<kind>&format=md`.
   it (Server (SSH)). **The application itself** (ports, names, settings, image, compose): the
   [Application Development and Deployment Standard][std] wins. Tell the owner about any
   difference you find.
-- `0.0.1` above is the version of the hub's rules this page was written for.
+- `0.1.2` above is the version of the hub's rules this page was written for.
 
 [std]: https://github.com/ropean/project-template/blob/main/docs/standards/APP-DEVELOPMENT-AND-DEPLOYMENT.md
 
