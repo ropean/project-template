@@ -1,15 +1,18 @@
 #!/bin/sh
 # Single entry point for all pre-flight checks. Runs from the pre-commit hook
-# (.githooks/pre-commit) and from CI (.github/workflows/ci.yml), so local and
-# CI results always match.
+# (.githooks/pre-commit) and, on pull requests, from CI (.github/workflows/ci.yml).
+#
+# The commit gets a quick check: project checks that do not fit into QUICK_LIMIT_SECONDS
+# are skipped, judged by how long each took the last time on this machine. CI and a
+# run without --staged do all of them.
 #
 # Section 1 is stack-agnostic and needs only git + POSIX sh.
 # Section 2 is where each project wires in its own lint / format / type / test.
 #
-# Prints one line per check, PASS or FAIL, and never the output of a tool.
+# Prints one line per check, PASS, FAIL or SKIP, and never the output of a tool.
 #
 # Usage: scripts/check.sh             # check every tracked file
-#        scripts/check.sh --staged    # file checks: only files staged for commit
+#        scripts/check.sh --staged    # quick check of a commit: staged files, no slow checks
 #        scripts/check.sh --verbose   # also print why a check failed (CI does this)
 set -eu
 
@@ -25,8 +28,11 @@ for arg in "$@"; do
   esac
 done
 
+QUICK_LIMIT_SECONDS=${QUICK_LIMIT_SECONDS:-10}
+START=$(date +%s)
 TOTAL=0
 FAILED=0
+SKIPPED=0
 # <name> [time]
 pass() { TOTAL=$((TOTAL + 1)); printf '  \033[32mPASS\033[0m %-20s %s\n' "$1" "${2:-}"; }
 # <name> <details> [time]: the details are shown with --verbose only.
@@ -143,14 +149,56 @@ IFS=$OLD_IFS
 # ---------------------------------------------------------------------------
 NODE_CHECKS="lint type:check format:check test build"
 
+# How long each check took, one "<name> TAB <seconds> TAB <when>" per line; never committed.
+TIMES=$(git rev-parse --git-path check-times)
+# After a week the time counts as unknown, so a check that got faster is tried again.
+last_time() {
+  [ -f "$TIMES" ] || return 0
+  awk -F '\t' -v n="$1" -v oldest="$((START - 604800))" '$1 == n && $3 > oldest { print $2 }' "$TIMES"
+}
+save_time() {
+  { [ ! -f "$TIMES" ] || awk -F '\t' -v n="$1" '$1 != n' "$TIMES"
+    printf '%s\t%s\t%s\n' "$1" "$2" "$START"; } > "$TIMES.$$" && mv "$TIMES.$$" "$TIMES"
+}
+
+# <seconds> <command...>: stops the command and everything it started after that time
+# and exits with 124. perl, because macOS has no `timeout`; the commit-msg hook needs it too.
+limited() {
+  perl -e '
+    my $limit = shift;
+    my $pid = fork // die "fork: $!";
+    if (!$pid) { setpgrp(0, 0); exec @ARGV or exit 127; }
+    my $stop = sub { kill "TERM", -$pid; select(undef, undef, undef, 0.3); kill "KILL", -$pid; exit shift; };
+    $SIG{ALRM} = sub { $stop->(124) };
+    $SIG{INT} = $SIG{TERM} = sub { $stop->(130) };
+    alarm $limit;
+    waitpid $pid, 0;
+    exit($? & 127 ? 1 : $? >> 8);
+  ' "$@"
+}
+
+skip_slow() { SKIPPED=$((SKIPPED + 1)); skip "$(printf '%-20s %s' "$1" "too slow for a commit ($2)")"; }
+
 run_step() {
   name=$1; shift
+  known=$(last_time "$name")
+  if [ "$MODE" = staged ]; then
+    left=$((QUICK_LIMIT_SECONDS - ($(date +%s) - START)))
+    if [ "$left" -le "${known:-0}" ]; then skip_slow "$name" "${known:+last time ${known}s, }${left}s left"; return; fi
+    set -- limited "$left" "$@"
+  fi
   if [ -t 1 ]; then printf '  ...  %-20s running' "$name"; fi
   start=$(date +%s)
-  if out=$("$@" 2>&1 </dev/null); then code=0; else code=1; fi
-  time="$(($(date +%s) - start))s"
+  if out=$("$@" 2>&1 </dev/null); then code=0; else code=$?; fi
+  seconds=$(($(date +%s) - start))
+  time="${seconds}s"
+  # A failed or stopped check may have ended early: it only ever raises the known time.
+  if [ "$code" -eq 0 ] || [ "$seconds" -gt "${known:-0}" ]; then
+    save_time "$name" "$seconds" 2>/dev/null || true
+  fi
   if [ -t 1 ]; then printf '\r\033[K'; fi
-  if [ "$code" -eq 0 ]; then pass "$name" "$time"; else fail "$name" "$out" "$time"; fi
+  if [ "$MODE" = staged ] && [ "$code" -eq 124 ]; then skip_slow "$name" "stopped after $time"
+  elif [ "$code" -eq 0 ]; then pass "$name" "$time"; else fail "$name" "$out" "$time"; fi
 }
 
 if [ -f package.json ]; then
@@ -166,6 +214,7 @@ fi
 # ---------------------------------------------------------------------------
 echo
 echo "$((TOTAL - FAILED))/$TOTAL passed"
+if [ "$SKIPPED" -gt 0 ]; then echo "$SKIPPED skipped: the pull request runs them, or scripts/check.sh"; fi
 if [ "$FAILED" -gt 0 ]; then
   if [ "$VERBOSE" -eq 0 ]; then echo "Reasons: scripts/check.sh --verbose"; fi
   exit 1

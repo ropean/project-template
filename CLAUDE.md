@@ -40,18 +40,27 @@ code; where this file and a standard disagree, the standard wins.
   and trailing-whitespace rules. Follow it in every file you write.
 - `.gitattributes` forces LF in the repo (CRLF only for `*.bat`, `*.cmd`, `*.ps1`).
 - `scripts/check.sh` is the single entry point for all checks (`pnpm check` in Node
-  projects). The pre-commit hook and CI run it, so every commit has to pass all of them.
+  projects). When it runs:
+
+  | When | What runs |
+  |------|-----------|
+  | Commit (hook, `--staged`) | Quick check, 10 seconds at most: a check that takes longer is skipped. The script measures each check and decides by its last time, so there is no list to maintain |
+  | Pull request (CI) | All checks |
+  | Merge or push to `main` | Nothing more |
+  | Pull request of Dependabot | Nothing: every job is skipped |
+  | By hand | All checks on any branch: Actions > CI > Run workflow, or `gh workflow run ci.yml --ref <branch>` |
+
 - **Standard checks:** `lint`, `type:check`, `format:check`, `test`, `build`, in this order.
   Leave one out only when the project has nothing of the kind, and say so in the README.
-- **Output:** one line per check, PASS or FAIL, and a total; never the output of a tool,
+- **Output:** one line per check, PASS, FAIL or SKIP, and a total; never the output of a tool,
   also when it fails. Keep it that way when adding a check: one `run_step` for each in
   section 2 of the script.
 - To find out why a check failed, run `scripts/check.sh --verbose` or the check itself. When
   reporting to the owner, give the result per check, not the log.
 - If you change those scripts or `.gitignore`, run `scripts/test-checks.sh` too.
 - Enable the hook once per clone: `git config core.hooksPath .githooks`.
-- Run `scripts/check.sh` before every commit. Never bypass the hook with
-  `--no-verify`. Fix the cause instead.
+- The hook checks every commit; run the full `scripts/check.sh` before opening a pull request.
+  Never bypass the hook with `--no-verify`. Fix the cause instead.
 
 ### Dependency versions
 
@@ -183,7 +192,9 @@ itself (ports, names, settings, image), the deployment standard wins.
 - Do not write another deploy script or workflow, and never deploy over SSH by hand.
 - `build.yml`, `deploy.yml` and `scan.yml` are the hub's files: do not edit or reformat them.
 - **Order:** the owner sets the project up in the hub first; only then push to `release`.
-- `release` only gets commits from `main` whose CI has passed: the build does not run the checks.
+- `release` only gets commits from `main` that CI has checked: the build does not run the checks.
+  `main` has unchecked commits after a direct push or a merged Dependabot pull request: then
+  run CI by hand on `main` first.
 - Never start `deploy.yml` by hand, and create none of its secrets: the hub does both.
 - Reading the guide takes the project's deploy key, which the owner assigns: ask for it when it
   is missing. Deploy keys (`phk_...`) are secrets. Do not ask for the server key: it can read

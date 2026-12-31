@@ -79,6 +79,25 @@ for name in lint type:check format:check test build; do
 done
 expect_fail "failed tool stays silent" sh -c 'BROKEN=test scripts/check.sh | grep -q noise'
 expect_pass "--verbose shows its output" sh -c 'BROKEN=test scripts/check.sh --verbose | grep -q "noise from test"'
+
+echo "Quick check of a commit"
+# A pnpm whose "test" takes 3 s, with a limit of 2 s; it leaves a file when it got to the end.
+printf '#!/bin/sh\n[ "$3" != test ] || { sleep 3; touch "%s/finished"; }\n' "$TMP" > "$TMP/bin/pnpm"
+export QUICK_LIMIT_SECONDS=2
+rm -f .git/check-times
+expect_pass "slow check is stopped" sh -c 'scripts/check.sh --staged | grep -q "SKIP.* test .*stopped"'
+sleep 2
+expect_fail "and does not run on" test -e "$TMP/finished"
+expect_pass "full run does not skip it" sh -c 'scripts/check.sh | grep -q "PASS.* test "'
+expect_pass "known as slow: not started" sh -c 'scripts/check.sh --staged | grep -q "SKIP.* test .*last time"'
+expect_pass "a skipped check does not stop the commit" scripts/check.sh --staged
+printf '#!/bin/sh\n' > "$TMP/bin/pnpm"
+expect_pass "full run learns that it got faster" scripts/check.sh
+QUICK_LIMIT_SECONDS=10
+expect_pass "then it runs again" sh -c 'scripts/check.sh --staged | grep -q "PASS.* test "'
+printf 'test\t99\t1\n' > .git/check-times
+expect_pass "an old time is tried again" sh -c 'scripts/check.sh --staged | grep -q "PASS.* test "'
+unset QUICK_LIMIT_SECONDS
 rm package.json
 
 echo "Ignore rules"
