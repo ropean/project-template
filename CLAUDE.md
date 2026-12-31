@@ -76,8 +76,9 @@ code; where this file and a standard disagree, the standard wins.
   or `node:24`), GitHub Actions (full commit SHA plus a `# vX.Y.Z` comment,
   never a moving tag like `@v4`), and tools installed in scripts or CI. The one exception
   is `ropean/github-actions@v1` in the hub's workflow files: the owner moves that tag.
-- Upgrade deliberately (e.g. via Dependabot PRs), never through loose ranges. The
-  README says whether upgrades are automatic or done by hand.
+- Upgrade deliberately and by hand, never through loose ranges. Dependabot reports security
+  problems only: alerts and security updates are on in the repository's settings, and there is
+  no `.github/dependabot.yml`, which would add pull requests for ordinary new versions.
 - CI fails on a known vulnerability of high severity or above (e.g.
   `pnpm audit --audit-level high`).
 
@@ -235,17 +236,18 @@ No `LICENSE` file is committed by default. Decide when the project's visibility 
 Work through this after creating a repo from the template, then delete this section.
 
 - [ ] Rewrite `README.md` for this project: purpose, local setup, commands, deployment
-      option (A or B in the deployment standard) with the reason, how dependencies are
-      upgraded, and which internet addresses the app calls.
+      option (A or B in the deployment standard) with the reason, and which internet
+      addresses the app calls.
 - [ ] Replace this file's intro with a short project overview: stack, layout, commands.
 - [ ] Delete `CHANGELOG.md` (it is the template's) and keep `.template-version`.
 - [ ] Delete `docs/standards/`: the standards are maintained in `ropean/project-template` only,
       and the links in this file and in `docs/deployment.md` already point there.
 - [ ] Confirm the stack with the owner (default: Node / TypeScript; delete `.nvmrc` for any
       other); add its tooling, the standard checks and the steps in `ci.yml`.
-- [ ] Add the stack's ecosystem to `.github/dependabot.yml` and its vulnerability check to `ci.yml`.
-- [ ] Turn on vulnerability alerts, which a new repo does not inherit:
-      `gh api -X PUT repos/<owner>/<repo>/vulnerability-alerts`.
+- [ ] Add the stack's vulnerability check to `ci.yml`.
+- [ ] Turn on vulnerability alerts and security updates, which a new repo does not inherit:
+      `gh api -X PUT repos/<owner>/<repo>/vulnerability-alerts`, then the same with
+      `automated-security-fixes`. No access: ask the owner (Settings > Advanced Security).
 - [ ] Write `deploy/docker/Dockerfile` (placeholder fails on purpose).
 - [ ] In `deploy/docker/docker-compose.yml`: replace `app` in the project, container,
       volume, network and image names and `INSTANCE_NAME` (keep the service name and
@@ -256,8 +258,7 @@ Work through this after creating a repo from the template, then delete this sect
 - [ ] Make `deploy/docker/app.env.example` equal to the settings the app reads.
 - [ ] Ask the owner which target in Project Hub the project gets, and read its guide
       (`docs/deployment.md`). Not Server (SSH): delete `deploy/docker/`, `build.yml`,
-      `deploy.yml`, `scan.yml` and the `docker` entry in `dependabot.yml`, and the example
-      in `docs/deployment.md`.
+      `deploy.yml`, `scan.yml` and the example in `docs/deployment.md`.
 - [ ] Give the owner the list of what to set up in the hub (the guide says what), and do not
       push to `release` before they say it is done.
 - [ ] Add a `LICENSE` per the rules above.

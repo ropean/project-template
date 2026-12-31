@@ -21,7 +21,6 @@ in [CLAUDE.md](CLAUDE.md).
 | `.github/workflows/ci.yml` | On pull requests and by hand: `scripts/check.sh`, the commit-message check, and a gitleaks secret scan |
 | `.github/workflows/build.yml`, `deploy.yml`, `scan.yml` | Project Hub's workflows for Docker, unchanged: `release` branch -> scanned image -> server |
 | `deploy/docker/` | Dockerfile (placeholder), locked-down compose file, example env files |
-| `.github/dependabot.yml` | Monthly updates for Actions and the base image |
 | `CLAUDE.md` / `AGENTS.md` | Rules for AI assistants: English-only repo content, checks, secrets, deploy, license |
 | `docs/deployment.md` | Deploying through Project Hub: where the current rules are, and Docker as the example |
 | `docs/standards/` | The shared standards themselves; new projects delete this copy |

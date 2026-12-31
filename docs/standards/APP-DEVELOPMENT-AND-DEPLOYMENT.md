@@ -313,7 +313,7 @@ The steps belong in each application's README or operations document; these thre
 | Uploads | Check size and type; guard file names and paths against traversal; store under `/data`, never directly executable; save to the temporary area first and move to the permanent location only once referenced; clean up anything not referenced within `UPLOAD_TEMP_SECONDS`. API behaviour (several files per request, chunks, counting towards rate limits): see [Agent URL Design Rules §1](AGENT-URL-DESIGN-RULES.md#1-common-conventions) |
 | Downloads | Support Range for resumable downloads; never read a large file whole into memory |
 | Logs | Write to stdout; for every request record the time, real IP, method, path, status code and duration; never log secrets or tokens |
-| Dependencies | Commit the lockfile; enable Dependabot vulnerability alerts (GitHub emails when there is a vulnerability); automatic upgrade PRs (version updates) are optional, and the README states whether upgrades are automatic or everything is pinned and upgraded by hand; CI scans the image and does not publish when there is a high-severity vulnerability |
+| Dependencies | Commit the lockfile; Dependabot does security only: vulnerability alerts and security updates are on in the repository's settings, and there are no version updates, so no `.github/dependabot.yml`; other upgrades, the base image included, are done by hand; CI scans the image and does not publish when there is a high-severity vulnerability |
 | Secrets | Read only from the server-layer configuration (`app.env`, mounted read-only); never in the image, the repository or logs; each application has its own database account, never a superuser |
 | Health check | Provide `/healthz`, returning only the status, with no version or internal information |
 | Internet access | Not needed by default; when it is, list the addresses accessed in the README. The list is a statement: an ordinary Docker network does not enforce it |
@@ -354,7 +354,7 @@ Tick every item before each application is redeployed.
 - [ ] `stop_grace_period` is longer than the application's own shutdown limit
 - [ ] The database is locked down as in the template, and the application's account is not a superuser
 - [ ] compose follows the template: ports bound to localhost, resource limits, locked-down privileges, names with the suffix
-- [ ] Dependencies have no high-severity vulnerabilities, Dependabot vulnerability alerts are on, and the README states how upgrades are done
+- [ ] Dependencies have no high-severity vulnerabilities, Dependabot vulnerability alerts and security updates are on, and there is no `.github/dependabot.yml`
 - [ ] A management application sends `X-Robots-Tag: noindex, nofollow` on every response (`curl -sI <address>`)
 - [ ] Logs contain no secrets or tokens
 
@@ -362,7 +362,7 @@ Tick every item before each application is redeployed.
 
 | Version | Date | Changes |
 | --- | --- | --- |
-| 1.7 | Dec 31, 2026 | The owner assigns the project's port number, and `APP_PORT` is required, without a default. New section "Search engines": management applications send `noindex` |
+| 1.7 | Dec 31, 2026 | The owner assigns the project's port number, and `APP_PORT` is required, without a default. New section "Search engines": management applications send `noindex`. Dependabot opens pull requests for security updates only |
 | 1.6 | Dec 26, 2026 | The project's image is `${APP_IMAGE:-<project>:local}` in the compose file, written into `.env` by the deploy. The label `project-hub.check-config` names the command that checks the settings |
 | 1.5 | Dec 25, 2026 | New section "Port numbers": public port from `5030`, backends from `8030`. New section "Names and instances": one suffix names the directory, containers, volumes, networks and cookies (`INSTANCE_NAME`); rules for several containers. Containers address each other by service name. No `VOLUME` in the Dockerfile and no volumes with random names. The base image is pinned to an exact version; a minor version is no longer enough |
 | 1.4 | Dec 25, 2026 | The document lives in `ropean/project-template`, under `docs/standards/`; links between the standards are relative. No rule changed |
