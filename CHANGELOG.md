@@ -30,6 +30,13 @@ project up to date. A project's own version is in its `.template-version`.
 "For": **All** · **Node** · **SSO** (has sign-in) · **Docker** (deployed with it) ·
 **New** (new projects only; existing ones keep what they have).
 
+## 0.0.7 (2026-12-31)
+
+| # | For | Do | Read |
+|---|-----|----|------|
+| 1 | Docker | `APP_PORT` is required: `${APP_PORT:?set APP_PORT in .env}` in the compose file, no default. **First** make sure that the `.env` in Project Hub sets it, to the port in use now, or the next deploy stops. The port itself does not change | [Standard: Port numbers](docs/standards/APP-DEVELOPMENT-AND-DEPLOYMENT.md#port-numbers), [docker-compose.yml](deploy/docker/docker-compose.yml) |
+| 2 | New | The owner assigns the port number; ask when it was not given, never choose one | [Standard: Port numbers](docs/standards/APP-DEVELOPMENT-AND-DEPLOYMENT.md#port-numbers) |
+
 ## 0.0.6 (2026-12-28)
 
 | # | For | Do | Read |
@@ -66,7 +73,7 @@ No guessing: runtime, ports, names, sign-in and checks are now fixed by the temp
 | 8 | Docker | Remove `VOLUME` from the Dockerfile; mount a named volume at every path a third-party image declares | [Standard: compose](docs/standards/APP-DEVELOPMENT-AND-DEPLOYMENT.md#compose) |
 | 9 | Docker | Replaced by 0.0.5: `deploy.sh` is gone | |
 | 10 | Docker | Containers of one project address each other by service name, not container name | [Standard: Names and instances](docs/standards/APP-DEVELOPMENT-AND-DEPLOYMENT.md#names-and-instances) |
-| 11 | New | Ports: public `5030`, backends `8030`, `9030`, `10030`; the next project takes `5031`, `8031` | [Standard: Port numbers](docs/standards/APP-DEVELOPMENT-AND-DEPLOYMENT.md#port-numbers) |
+| 11 | New | Ports: public `5030`, backends `8030`, `9030`, `10030`. Who chooses the number: replaced by 0.0.7 | [Standard: Port numbers](docs/standards/APP-DEVELOPMENT-AND-DEPLOYMENT.md#port-numbers) |
 | 12 | New | Web UI in Preact with Vite; anything else needs the owner's approval | [CLAUDE.md: Stack conventions](CLAUDE.md#stack-conventions) |
 | 13 | All | Local settings in `app.env` in the repo root; the dev command sets `CONFIG_FILE` and stops when the file is missing. The dev port is fixed (`strictPort`) | [CLAUDE.md: Secrets and configuration](CLAUDE.md#secrets-and-configuration) |
 | 14 | Docker | Pin base images to an exact version, not only a minor one. Dependabot ignores new Node major versions | [Standard: Image](docs/standards/APP-DEVELOPMENT-AND-DEPLOYMENT.md#image-dockerfile), [dependabot.yml](.github/dependabot.yml) |

@@ -36,7 +36,8 @@ services:
     ports:
       # 127.0.0.1 only: published ports bypass the host's firewall, and the app
       # sits behind a reverse proxy. The right side is the image's fixed port.
-      - '127.0.0.1:${APP_PORT:-5030}:5030'
+      # APP_PORT has no default: the owner assigns it, .env sets it.
+      - '127.0.0.1:${APP_PORT:?set APP_PORT in .env}:5030'
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m

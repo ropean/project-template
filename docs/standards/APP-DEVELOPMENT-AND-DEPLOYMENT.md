@@ -1,6 +1,6 @@
 # Application Development and Deployment Standard (Code Level)
 
-Version 1.6 · Dec 26, 2026 · @ropean
+Version 1.7 · Dec 31, 2026 · @ropean
 
 An application must run behind any reverse proxy or CDN left at its default settings: parameters come only from the application's configuration, and containers get the least privilege by default.
 
@@ -21,7 +21,7 @@ Every parameter is defined once, in the application's configuration. Sizes are s
 | Setting | Default | Description |
 | --- | --- | --- |
 | `PUBLIC_ORIGIN` | none, required | Public address, scheme, host and port only (`http(s)://host[:port]`); a path, query or `#` is a startup error. Used to build links and set cookies |
-| `APP_PORT` | per application | Port on the host that is mapped to the container's fixed port; compose layer (`.env`). The port inside the container is not a setting (see "Fixed port inside the container") |
+| `APP_PORT` | none, required | Port on the host, assigned by the owner (see "Port numbers"), that is mapped to the container's fixed port; compose layer (`.env`). The port inside the container is not a setting (see "Fixed port inside the container") |
 | `NAME_SUFFIX` | empty | Suffix of the instance name, for several instances on one machine (see "Names and instances"); compose layer |
 | `MEM_LIMIT`, `CPUS` | per application | Container memory and CPU limits; compose layer |
 | `REQUEST_MAX_BODY_BYTES` | 8388608 (8 MiB) | Limit for a single request body; chunks, multi-file uploads, JSON and manifests are all bound by it. Server layer (`app.env`), set at deployment together with the reverse proxy's limit |
@@ -47,9 +47,9 @@ The port the application listens on inside the container is fixed by the image, 
 
 ## Port numbers
 
-Every project has a number, `30` for the first new one, which gives all its ports. Projects already live keep the ports they have.
+Every project has a number, assigned by the owner, which gives all its ports: `30` means `5030` and `8030`. Projects already live keep the ports they have.
 
-| Port | Default | Next project | Reachable from outside |
+| Port | Number `30` | Number `31`, `32`, … | Reachable from outside |
 | --- | --- | --- | --- |
 | Public: the frontend | `5030` | `5031`, `5032`, … | Yes, the only one |
 | Backend | `8030` | `8031`, `8032`, … | No |
@@ -58,8 +58,8 @@ Every project has a number, `30` for the first new one, which gives all its port
 - **One public port, everywhere:** locally, in Docker and on the server, people and other programs reach only the public port. It serves the frontend and passes `/api`, `/auth` and the like on to the backend, so there is one origin and no CORS.
 - **Local development:** the frontend's dev server listens on `5030` and proxies to the backend on `127.0.0.1:8030`. A port that is taken is an error, never a reason to move to the next one.
 - **In the container:** with option B one process serves the frontend and the API on `5030`, and `8030` is not used. With option A, or with several backends in one container, the backends listen on `127.0.0.1`. A backend in a container of its own listens on `0.0.0.0`, is reached over the compose network and has no `ports:`.
-- **On the host:** `APP_PORT` defaults to the port in the container. Another instance changes only `APP_PORT`.
-- **Choosing the number:** start at `30` and take the first number no other project of the owner uses (compare `APP_PORT` in the `deploy/docker/.env.example` of the neighbouring repositories). Tell the owner which ports were chosen, and write them in the README.
+- **On the host:** every web application sets `APP_PORT` explicitly in `.env`. It has no default: the compose file uses `${APP_PORT:?...}`, so a missing or empty value stops `docker compose` before it touches a container. Another instance changes only `APP_PORT`.
+- **The owner assigns the number** when a project starts. When it was not given, ask for it before writing any port; never choose one, and never keep the `30` of the examples unasked. Write the assigned ports in the README.
 - **Skip `60` and `61`:** browsers refuse to open ports `5060` and `5061`.
 
 ## Names and instances
@@ -223,7 +223,7 @@ services:
     stop_grace_period: 70s
     # Fixed port inside the container (5030); only the host side changes.
     ports:
-      - "127.0.0.1:${APP_PORT:-5030}:5030"
+      - "127.0.0.1:${APP_PORT:?set APP_PORT in .env}:5030"
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m
@@ -324,7 +324,7 @@ Tick every item before each application is redeployed.
 
 - [ ] The README states the deployment option (A / B) and the reason
 - [ ] The example env files (`app.env.example`, `.env.example`, `db.env.example` where there is a database) list every setting; sizes in bytes, durations in seconds
-- [ ] The port inside the container is a fixed constant (`EXPOSE`, health check, compose mapping); only `APP_PORT` changes it on the host
+- [ ] The port inside the container is a fixed constant (`EXPOSE`, health check, compose mapping); only `APP_PORT` changes it on the host. `APP_PORT` is set explicitly in `.env`, to the port the owner assigned, and has no default in the compose file
 - [ ] Names follow "Names and instances", each with `${NAME_SUFFIX:-}` after the project's name; cookies are named after `INSTANCE_NAME`; the Dockerfile has no `VOLUME`, and no container has a volume with a random name
 - [ ] Only the public port is published; backends are not reachable from outside
 - [ ] `app.env` (one per application) is mounted read-only at `/config/app.env` with `create_host_path: false`, readable by the container user only, and read at every start; after editing it, `docker restart` applies the change; no application setting is in `environment:`, `env_file:` or `ENV`
@@ -349,6 +349,7 @@ Tick every item before each application is redeployed.
 
 | Version | Date | Changes |
 | --- | --- | --- |
+| 1.7 | Dec 31, 2026 | The owner assigns the project's port number, and `APP_PORT` is required, without a default |
 | 1.6 | Dec 26, 2026 | The project's image is `${APP_IMAGE:-<project>:local}` in the compose file, written into `.env` by the deploy. The label `project-hub.check-config` names the command that checks the settings |
 | 1.5 | Dec 25, 2026 | New section "Port numbers": public port from `5030`, backends from `8030`. New section "Names and instances": one suffix names the directory, containers, volumes, networks and cookies (`INSTANCE_NAME`); rules for several containers. Containers address each other by service name. No `VOLUME` in the Dockerfile and no volumes with random names. The base image is pinned to an exact version; a minor version is no longer enough |
 | 1.4 | Dec 25, 2026 | The document lives in `ropean/project-template`, under `docs/standards/`; links between the standards are relative. No rule changed |

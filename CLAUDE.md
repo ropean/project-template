@@ -75,7 +75,7 @@ code; where this file and a standard disagree, the standard wins.
 ### Stack conventions
 
 The default stack is Node / TypeScript; use another only when the owner names it. Ask
-the owner about what this file does not settle (database, whether sign-in is needed)
+the owner about what this file does not settle (port number, database, whether sign-in is needed)
 before writing code.
 
 **Node / TypeScript**
@@ -145,10 +145,11 @@ Python, gofmt + go vet for Go, rustfmt + clippy for Rust) and wire them in the s
 - **Local development** uses `app.env` in the repo root (git-ignored), copied from
   `deploy/docker/app.env.example`; the dev command sets `CONFIG_FILE` to it. When it is
   missing, the dev command stops and says so; it does not make up values.
-- **Ports:** the frontend on `5030`, the backend on `8030`, further backends on `9030` and
-  `10030`; the next project takes `5031`, `8031` and so on. Only the frontend's port is
-  reachable from outside, locally and in Docker. How to choose: "Port numbers" in the
-  deployment standard. Vite: `port: 5030`, `strictPort: true`, `/api` and `/auth` proxied
+- **Ports:** the owner assigns every project its number when it starts; if none was given,
+  ask, never choose one. Number `30` gives the frontend `5030`, the backend `8030`, further
+  backends `9030` and `10030`. Every web app sets its port explicitly as `APP_PORT` in
+  `.env`, which has no default. Only the frontend's port is reachable from outside, locally
+  and in Docker. Rules: "Port numbers" in the deployment standard. Vite, with number `30`: `port: 5030`, `strictPort: true`, `/api` and `/auth` proxied
   to `127.0.0.1:8030`. The SSO redirect URI must match the port exactly.
 - Validate everything at startup: an invalid value, an unknown name or a duplicate
   stops the app with a message that names the setting, never its value. Never fall
@@ -234,8 +235,8 @@ Work through this after creating a repo from the template, then delete this sect
 - [ ] In `deploy/docker/docker-compose.yml`: replace `app` in the project, container,
       volume, network and image names and `INSTANCE_NAME` (keep the service name and
       `${NAME_SUFFIX:-}`).
-- [ ] Choose the project's ports (from `5030` and `8030`, see "Port numbers" in the deployment
-      standard), tell the owner, and set them in the compose file, `Dockerfile`,
+- [ ] Set the ports the owner assigned (ask when none were given; "Port numbers" in the
+      deployment standard) in the compose file, `Dockerfile`,
       `.env.example`, `app.env.example`, `docs/deployment.md`, the dev server and the README.
 - [ ] Make `deploy/docker/app.env.example` equal to the settings the app reads.
 - [ ] Ask the owner which target in Project Hub the project gets, and read its guide
