@@ -318,6 +318,18 @@ The steps belong in each application's README or operations document; these thre
 | Health check | Provide `/healthz`, returning only the status, with no version or internal information |
 | Internet access | Not needed by default; when it is, list the addresses accessed in the README. The list is a statement: an ordinary Docker network does not enforce it |
 
+### Search engines
+
+Management applications stay out of search engines: admin consoles, internal tools, dashboards, everything meant for the owner or signed-in staff rather than the public.
+
+- **The header:** the application sends `X-Robots-Tag: noindex, nofollow` on every response: pages, the sign-in page, redirects, errors, API answers and files. It is a constant in the code, not a setting. A static site without a server of its own sets it in the host's headers file (e.g. `_headers`), or puts `<meta name="robots" content="noindex, nofollow">` in every page where the host cannot send headers.
+- **No blanket `Disallow: /` in `robots.txt`:** a crawler that may not fetch a page never sees `noindex`, and can still list the address when another site links to it. Use `Disallow: /` only under the `User-agent` of an engine known to ignore `noindex`.
+- **Nothing that invites crawlers:** no `sitemap.xml`, no submission to search engines.
+- **Not access control:** the header only asks. Sign-in protects the data.
+- **Public site with an admin area:** the rule covers the admin area and its API (e.g. `/admin`), not the public pages.
+- **Not clear which kind it is:** ask the owner.
+- **Test it:** an automated test checks the header on a page, an error and an API answer.
+
 ## Pre-release checklist
 
 Tick every item before each application is redeployed.
@@ -343,13 +355,14 @@ Tick every item before each application is redeployed.
 - [ ] The database is locked down as in the template, and the application's account is not a superuser
 - [ ] compose follows the template: ports bound to localhost, resource limits, locked-down privileges, names with the suffix
 - [ ] Dependencies have no high-severity vulnerabilities, Dependabot vulnerability alerts are on, and the README states how upgrades are done
+- [ ] A management application sends `X-Robots-Tag: noindex, nofollow` on every response (`curl -sI <address>`)
 - [ ] Logs contain no secrets or tokens
 
 ## Version history
 
 | Version | Date | Changes |
 | --- | --- | --- |
-| 1.7 | Dec 31, 2026 | The owner assigns the project's port number, and `APP_PORT` is required, without a default |
+| 1.7 | Dec 31, 2026 | The owner assigns the project's port number, and `APP_PORT` is required, without a default. New section "Search engines": management applications send `noindex` |
 | 1.6 | Dec 26, 2026 | The project's image is `${APP_IMAGE:-<project>:local}` in the compose file, written into `.env` by the deploy. The label `project-hub.check-config` names the command that checks the settings |
 | 1.5 | Dec 25, 2026 | New section "Port numbers": public port from `5030`, backends from `8030`. New section "Names and instances": one suffix names the directory, containers, volumes, networks and cookies (`INSTANCE_NAME`); rules for several containers. Containers address each other by service name. No `VOLUME` in the Dockerfile and no volumes with random names. The base image is pinned to an exact version; a minor version is no longer enough |
 | 1.4 | Dec 25, 2026 | The document lives in `ropean/project-template`, under `docs/standards/`; links between the standards are relative. No rule changed |

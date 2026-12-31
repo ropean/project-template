@@ -39,6 +39,7 @@ project up to date. A project's own version is in its `.template-version`.
 | 3 | All | The commit runs a quick check of 10 seconds at most: `scripts/check.sh --staged` measures each check and skips the slow ones. Take over `scripts/`; a project check outside `run_step` has to use it | [CLAUDE.md: Formatting and checks](CLAUDE.md#formatting-and-checks), [check.sh](scripts/check.sh) |
 | 4 | All | CI runs all checks on pull requests and by hand (`workflow_dispatch`), no longer on a push to `main`; every job skips the pull requests of Dependabot. Merge the triggers, the `if:` of each job and the range of `commit-messages`; give the project's own check jobs the same `if:` | [ci.yml](.github/workflows/ci.yml) |
 | 5 | Docker | Before a release, run CI by hand on `main` when it has a direct push or a merged Dependabot pull request. Remove a ruleset that requires status checks on `release` | [deployment.md: Deploying](docs/deployment.md#deploying) |
+| 6 | All | Management apps (admin consoles, internal tools) send `X-Robots-Tag: noindex, nofollow` on every response, with a test; remove a blanket `Disallow: /` from `robots.txt` and any sitemap. Public pages stay as they are; ask the owner when the kind is not clear | [Standard: Search engines](docs/standards/APP-DEVELOPMENT-AND-DEPLOYMENT.md#search-engines) |
 
 ## 0.0.6 (2026-12-28)
 

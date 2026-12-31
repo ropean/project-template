@@ -210,6 +210,10 @@ Runtime conventions: serve `GET /healthz` returning 200 and only the status, log
 stdout/stderr, keep persistent state under `/data`, run as uid 10001 on a read-only
 root filesystem, and send the security headers from the app.
 
+A management app (admin console, internal tool, anything not meant for the public) sends
+`X-Robots-Tag: noindex, nofollow` on every response. Rules: "Search engines" in the
+deployment standard, for every kind of target.
+
 ## Git
 
 - `main` is the default branch; `release` triggers production deploys.
