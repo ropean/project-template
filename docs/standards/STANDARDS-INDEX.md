@@ -10,7 +10,7 @@ The standards are maintained in `ropean/project-template`, under `docs/standards
 
 | Document | Read it before |
 | --- | --- |
-| [Application Development and Deployment Standard](APP-DEVELOPMENT-AND-DEPLOYMENT.md) | Adding a setting, writing a Dockerfile or compose file, handling uploads, client IPs or security headers, releasing |
+| [Application Development and Deployment Standard](APP-DEVELOPMENT-AND-DEPLOYMENT.md) | Adding a setting, writing a Dockerfile or compose file, handling uploads, client IPs, security headers or search engines, releasing |
 | [Agent URL Design Rules](AGENT-URL-DESIGN-RULES.md) | Designing an HTTP API or URL that people and agents call: requests, limits, the error format and its codes |
 
 ## Sign-in (SSO)

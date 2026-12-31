@@ -1,9 +1,11 @@
 name: CI
 
+# All checks, on every pull request and by hand: Actions > CI > Run workflow > branch, or
+# `gh workflow run ci.yml --ref <branch>`. Not on a push to main: the pull request ran them.
+# Pull requests of Dependabot skip every job (a skipped job counts as passed).
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,6 +16,7 @@ concurrency:
 
 jobs:
   check:
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -34,6 +37,7 @@ jobs:
         run: scripts/test-checks.sh
 
   commit-messages:
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,20 +45,19 @@ jobs:
           fetch-depth: 0
       - name: Commit messages are English
         env:
-          BEFORE: ${{ github.event.before }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           if [ -n "$PR_BASE" ]; then
             range="$PR_BASE..$PR_HEAD"
-          elif git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            range="$BEFORE..$GITHUB_SHA"
           else
-            range="$GITHUB_SHA"  # new branch or force push: check every reachable commit
+            range="origin/$DEFAULT_BRANCH..$GITHUB_SHA"  # by hand: what the branch adds
           fi
           scripts/check-commit-msg.sh --range "$range"
 
   secrets:
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     permissions:
       contents: read

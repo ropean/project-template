@@ -40,18 +40,27 @@ code; where this file and a standard disagree, the standard wins.
   and trailing-whitespace rules. Follow it in every file you write.
 - `.gitattributes` forces LF in the repo (CRLF only for `*.bat`, `*.cmd`, `*.ps1`).
 - `scripts/check.sh` is the single entry point for all checks (`pnpm check` in Node
-  projects). The pre-commit hook and CI run it, so every commit has to pass all of them.
+  projects). When it runs:
+
+  | When | What runs |
+  |------|-----------|
+  | Commit (hook, `--staged`) | Quick check, 10 seconds at most: a check that takes longer is skipped. The script measures each check and decides by its last time, so there is no list to maintain |
+  | Pull request (CI) | All checks |
+  | Merge or push to `main` | Nothing more |
+  | Pull request of Dependabot | Nothing: every job is skipped |
+  | By hand | All checks on any branch: Actions > CI > Run workflow, or `gh workflow run ci.yml --ref <branch>` |
+
 - **Standard checks:** `lint`, `type:check`, `format:check`, `test`, `build`, in this order.
   Leave one out only when the project has nothing of the kind, and say so in the README.
-- **Output:** one line per check, PASS or FAIL, and a total; never the output of a tool,
+- **Output:** one line per check, PASS, FAIL or SKIP, and a total; never the output of a tool,
   also when it fails. Keep it that way when adding a check: one `run_step` for each in
   section 2 of the script.
 - To find out why a check failed, run `scripts/check.sh --verbose` or the check itself. When
   reporting to the owner, give the result per check, not the log.
 - If you change those scripts or `.gitignore`, run `scripts/test-checks.sh` too.
 - Enable the hook once per clone: `git config core.hooksPath .githooks`.
-- Run `scripts/check.sh` before every commit. Never bypass the hook with
-  `--no-verify`. Fix the cause instead.
+- The hook checks every commit; run the full `scripts/check.sh` before opening a pull request.
+  Never bypass the hook with `--no-verify`. Fix the cause instead.
 
 ### Dependency versions
 
@@ -67,15 +76,16 @@ code; where this file and a standard disagree, the standard wins.
   or `node:24`), GitHub Actions (full commit SHA plus a `# vX.Y.Z` comment,
   never a moving tag like `@v4`), and tools installed in scripts or CI. The one exception
   is `ropean/github-actions@v1` in the hub's workflow files: the owner moves that tag.
-- Upgrade deliberately (e.g. via Dependabot PRs), never through loose ranges. The
-  README says whether upgrades are automatic or done by hand.
+- Upgrade deliberately and by hand, never through loose ranges. Dependabot reports security
+  problems only: alerts and security updates are on in the repository's settings, and there is
+  no `.github/dependabot.yml`, which would add pull requests for ordinary new versions.
 - CI fails on a known vulnerability of high severity or above (e.g.
   `pnpm audit --audit-level high`).
 
 ### Stack conventions
 
 The default stack is Node / TypeScript; use another only when the owner names it. Ask
-the owner about what this file does not settle (database, whether sign-in is needed)
+the owner about what this file does not settle (port number, database, whether sign-in is needed)
 before writing code.
 
 **Node / TypeScript**
@@ -145,10 +155,11 @@ Python, gofmt + go vet for Go, rustfmt + clippy for Rust) and wire them in the s
 - **Local development** uses `app.env` in the repo root (git-ignored), copied from
   `deploy/docker/app.env.example`; the dev command sets `CONFIG_FILE` to it. When it is
   missing, the dev command stops and says so; it does not make up values.
-- **Ports:** the frontend on `5030`, the backend on `8030`, further backends on `9030` and
-  `10030`; the next project takes `5031`, `8031` and so on. Only the frontend's port is
-  reachable from outside, locally and in Docker. How to choose: "Port numbers" in the
-  deployment standard. Vite: `port: 5030`, `strictPort: true`, `/api` and `/auth` proxied
+- **Ports:** the owner assigns every project its number when it starts; if none was given,
+  ask, never choose one. Number `30` gives the frontend `5030`, the backend `8030`, further
+  backends `9030` and `10030`. Every web app sets its port explicitly as `APP_PORT` in
+  `.env`, which has no default. Only the frontend's port is reachable from outside, locally
+  and in Docker. Rules: "Port numbers" in the deployment standard. Vite, with number `30`: `port: 5030`, `strictPort: true`, `/api` and `/auth` proxied
   to `127.0.0.1:8030`. The SSO redirect URI must match the port exactly.
 - Validate everything at startup: an invalid value, an unknown name or a duplicate
   stops the app with a message that names the setting, never its value. Never fall
@@ -182,7 +193,9 @@ itself (ports, names, settings, image), the deployment standard wins.
 - Do not write another deploy script or workflow, and never deploy over SSH by hand.
 - `build.yml`, `deploy.yml` and `scan.yml` are the hub's files: do not edit or reformat them.
 - **Order:** the owner sets the project up in the hub first; only then push to `release`.
-- `release` only gets commits from `main` whose CI has passed: the build does not run the checks.
+- `release` only gets commits from `main` that CI has checked: the build does not run the checks.
+  `main` has unchecked commits after a direct push or a merged Dependabot pull request: then
+  run CI by hand on `main` first.
 - Never start `deploy.yml` by hand, and create none of its secrets: the hub does both.
 - Reading the guide takes the project's deploy key, which the owner assigns: ask for it when it
   is missing. Deploy keys (`phk_...`) are secrets. Do not ask for the server key: it can read
@@ -197,6 +210,10 @@ in "Names and instances" in the deployment standard; follow it, do not make up n
 Runtime conventions: serve `GET /healthz` returning 200 and only the status, log to
 stdout/stderr, keep persistent state under `/data`, run as uid 10001 on a read-only
 root filesystem, and send the security headers from the app.
+
+A management app (admin console, internal tool, anything not meant for the public) sends
+`X-Robots-Tag: noindex, nofollow` on every response. Rules: "Search engines" in the
+deployment standard, for every kind of target.
 
 ## Git
 
@@ -219,29 +236,29 @@ No `LICENSE` file is committed by default. Decide when the project's visibility 
 Work through this after creating a repo from the template, then delete this section.
 
 - [ ] Rewrite `README.md` for this project: purpose, local setup, commands, deployment
-      option (A or B in the deployment standard) with the reason, how dependencies are
-      upgraded, and which internet addresses the app calls.
+      option (A or B in the deployment standard) with the reason, and which internet
+      addresses the app calls.
 - [ ] Replace this file's intro with a short project overview: stack, layout, commands.
 - [ ] Delete `CHANGELOG.md` (it is the template's) and keep `.template-version`.
 - [ ] Delete `docs/standards/`: the standards are maintained in `ropean/project-template` only,
       and the links in this file and in `docs/deployment.md` already point there.
 - [ ] Confirm the stack with the owner (default: Node / TypeScript; delete `.nvmrc` for any
       other); add its tooling, the standard checks and the steps in `ci.yml`.
-- [ ] Add the stack's ecosystem to `.github/dependabot.yml` and its vulnerability check to `ci.yml`.
-- [ ] Turn on vulnerability alerts, which a new repo does not inherit:
-      `gh api -X PUT repos/<owner>/<repo>/vulnerability-alerts`.
+- [ ] Add the stack's vulnerability check to `ci.yml`.
+- [ ] Turn on vulnerability alerts and security updates, which a new repo does not inherit:
+      `gh api -X PUT repos/<owner>/<repo>/vulnerability-alerts`, then the same with
+      `automated-security-fixes`. No access: ask the owner (Settings > Advanced Security).
 - [ ] Write `deploy/docker/Dockerfile` (placeholder fails on purpose).
 - [ ] In `deploy/docker/docker-compose.yml`: replace `app` in the project, container,
       volume, network and image names and `INSTANCE_NAME` (keep the service name and
       `${NAME_SUFFIX:-}`).
-- [ ] Choose the project's ports (from `5030` and `8030`, see "Port numbers" in the deployment
-      standard), tell the owner, and set them in the compose file, `Dockerfile`,
+- [ ] Set the ports the owner assigned (ask when none were given; "Port numbers" in the
+      deployment standard) in the compose file, `Dockerfile`,
       `.env.example`, `app.env.example`, `docs/deployment.md`, the dev server and the README.
 - [ ] Make `deploy/docker/app.env.example` equal to the settings the app reads.
 - [ ] Ask the owner which target in Project Hub the project gets, and read its guide
       (`docs/deployment.md`). Not Server (SSH): delete `deploy/docker/`, `build.yml`,
-      `deploy.yml`, `scan.yml` and the `docker` entry in `dependabot.yml`, and the example
-      in `docs/deployment.md`.
+      `deploy.yml`, `scan.yml` and the example in `docs/deployment.md`.
 - [ ] Give the owner the list of what to set up in the hub (the guide says what), and do not
       push to `release` before they say it is done.
 - [ ] Add a `LICENSE` per the rules above.

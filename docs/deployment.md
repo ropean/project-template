@@ -53,17 +53,31 @@ and takes the workflow file its guide names. What follows adds to the guide.
 
 ### Deploying
 
-A push to `release` builds and deploys. `release` only gets commits from `main` whose CI has
-passed, because `build.yml` scans the image but does not run the checks:
+A push to `release` builds and deploys. `release` only gets commits from `main` that CI
+has checked, because `build.yml` scans the image but does not run the checks. CI runs on pull
+requests, not on `main`, so look at what is new since the last release:
 
 ```sh
 git fetch origin
-gh run list --workflow ci.yml --commit "$(git rev-parse origin/main)"   # success?
+git log --first-parent --oneline origin/release..origin/main   # first release: leave out origin/release..
+```
+
+- **Only merged pull requests with a green CI:** nothing more to check.
+- **A direct push or a merged Dependabot pull request among them:** CI has not seen it. Run it
+  by hand on `main` and wait for success:
+
+  ```sh
+  gh workflow run ci.yml --ref main
+  gh run list --workflow ci.yml --commit "$(git rev-parse origin/main)"   # success?
+  ```
+
+Then release:
+
+```sh
 git push origin origin/main:release
 ```
 
-Where the GitHub plan allows it, a ruleset for `release` that requires the CI's status checks
-enforces this.
+Do not require status checks in a ruleset for `release`: a merge commit on `main` has none.
 
 The example env files hold the local values. In the hub, `PUBLIC_ORIGIN` and `OAUTH_ISSUER`
 get the production ones.

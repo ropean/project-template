@@ -14,14 +14,13 @@ in [CLAUDE.md](CLAUDE.md).
 | `.gitattributes` | LF line endings everywhere, binary file types, generated lockfiles |
 | `.editorconfig` | Charset, indentation, final newline, trailing whitespace |
 | `.nvmrc` | Node version (24) for the default stack; other stacks delete it |
-| `scripts/check.sh` | All checks (lint, types, format, test, build), one PASS or FAIL line each; run by the git hook and CI |
+| `scripts/check.sh` | All checks (lint, types, format, test, build), one line each; all of them in CI, those that fit into 10 seconds in the git hook |
 | `scripts/test-checks.sh` | Regression tests for the check scripts and ignore rules (run in CI) |
-| `.githooks/pre-commit` | Runs `scripts/check.sh --staged` (`git config core.hooksPath .githooks`) |
+| `.githooks/pre-commit` | Quick check of the commit: `scripts/check.sh --staged` (`git config core.hooksPath .githooks`) |
 | `.githooks/commit-msg` | Rejects non-English (CJK) commit messages via `scripts/check-commit-msg.sh` |
-| `.github/workflows/ci.yml` | Runs `scripts/check.sh`, the commit-message check, and a gitleaks secret scan |
+| `.github/workflows/ci.yml` | On pull requests and by hand: `scripts/check.sh`, the commit-message check, and a gitleaks secret scan |
 | `.github/workflows/build.yml`, `deploy.yml`, `scan.yml` | Project Hub's workflows for Docker, unchanged: `release` branch -> scanned image -> server |
 | `deploy/docker/` | Dockerfile (placeholder), locked-down compose file, example env files |
-| `.github/dependabot.yml` | Monthly updates for Actions and the base image |
 | `CLAUDE.md` / `AGENTS.md` | Rules for AI assistants: English-only repo content, checks, secrets, deploy, license |
 | `docs/deployment.md` | Deploying through Project Hub: where the current rules are, and Docker as the example |
 | `docs/standards/` | The shared standards themselves; new projects delete this copy |

@@ -30,6 +30,18 @@ project up to date. A project's own version is in its `.template-version`.
 "For": **All** · **Node** · **SSO** (has sign-in) · **Docker** (deployed with it) ·
 **New** (new projects only; existing ones keep what they have).
 
+## 0.0.7 (2026-12-31)
+
+| # | For | Do | Read |
+|---|-----|----|------|
+| 1 | Docker | `APP_PORT` is required: `${APP_PORT:?set APP_PORT in .env}` in the compose file, no default. **First** make sure that the `.env` in Project Hub sets it, to the port in use now, or the next deploy stops. The port itself does not change | [Standard: Port numbers](docs/standards/APP-DEVELOPMENT-AND-DEPLOYMENT.md#port-numbers), [docker-compose.yml](deploy/docker/docker-compose.yml) |
+| 2 | New | The owner assigns the port number; ask when it was not given, never choose one | [Standard: Port numbers](docs/standards/APP-DEVELOPMENT-AND-DEPLOYMENT.md#port-numbers) |
+| 3 | All | The commit runs a quick check of 10 seconds at most: `scripts/check.sh --staged` measures each check and skips the slow ones. Take over `scripts/`; a project check outside `run_step` has to use it | [CLAUDE.md: Formatting and checks](CLAUDE.md#formatting-and-checks), [check.sh](scripts/check.sh) |
+| 4 | All | CI runs all checks on pull requests and by hand (`workflow_dispatch`), no longer on a push to `main`; every job skips the pull requests of Dependabot. Merge the triggers, the `if:` of each job and the range of `commit-messages`; give the project's own check jobs the same `if:` | [ci.yml](.github/workflows/ci.yml) |
+| 5 | Docker | Before a release, run CI by hand on `main` when it has a direct push or a merged Dependabot pull request. Remove a ruleset that requires status checks on `release` | [deployment.md: Deploying](docs/deployment.md#deploying) |
+| 6 | All | Management apps (admin consoles, internal tools) send `X-Robots-Tag: noindex, nofollow` on every response, with a test; remove a blanket `Disallow: /` from `robots.txt` and any sitemap. Public pages stay as they are; ask the owner when the kind is not clear | [Standard: Search engines](docs/standards/APP-DEVELOPMENT-AND-DEPLOYMENT.md#search-engines) |
+| 7 | All | Dependabot for security only: turn on vulnerability alerts and security updates in the repository's settings, then delete `.github/dependabot.yml`, whose only effect is pull requests for ordinary new versions. A project that needs the file for a private registry keeps it with `open-pull-requests-limit: 0` | [CLAUDE.md: Dependency versions](CLAUDE.md#dependency-versions) |
+
 ## 0.0.6 (2026-12-28)
 
 | # | For | Do | Read |
@@ -45,10 +57,10 @@ Deployment goes through Project Hub, the owner's deployment center.
 | 1 | Docker | Ask the owner first whether and when the project moves to Project Hub; until then it keeps its deployment and rows 2 to 4 wait. When the project is set up in the hub, add `build.yml`, `deploy.yml` and `scan.yml` unchanged, and in the same commit delete the old deploy workflow and `deploy.sh`: with both, a push to `release` deploys twice | [deployment.md: Example](docs/deployment.md#example-an-application-on-a-server) |
 | 2 | Docker | In the compose file, `image: ${APP_IMAGE:-<project>:local}` instead of `IMAGE`, on the project's own services only. Add the label `project-hub.check-config` with the command that checks `app.env` | [docker-compose.yml](deploy/docker/docker-compose.yml) |
 | 3 | Docker | The owner imports the server's current `.env` and `app.env` into the hub before the first deploy, without `IMAGE`. The deploy path, volume names, ports and uid stay as they are, or the project starts empty | [deployment.md: Moving a live project](docs/deployment.md#moving-a-live-project) |
-| 4 | Docker | CI no longer runs inside the deployment: remove `workflow_call` from `ci.yml`, and let only commits with a green CI reach `release` | [ci.yml](.github/workflows/ci.yml), [deployment.md: Deploying](docs/deployment.md#deploying) |
+| 4 | Docker | CI no longer runs inside the deployment: remove `workflow_call` from `ci.yml`. What may reach `release`: replaced by 0.0.7 | [ci.yml](.github/workflows/ci.yml), [deployment.md: Deploying](docs/deployment.md#deploying) |
 | 5 | All | Read the hub's guide for the project's target, with the project's key from the owner, before changing anything about deployment. It wins over the files in the repository | [deployment.md: Read the current rules first](docs/deployment.md#read-the-current-rules-first) |
 | 6 | Node | Remove `packageManager` from `package.json`: the global pnpm 10 is used. Write `10.34.10` where there is none: `pnpm/action-setup` in the workflows, `npm install -g` in the Dockerfile | [CLAUDE.md: Stack conventions](CLAUDE.md#stack-conventions) |
-| 7 | All | Dependabot leaves `ropean/github-actions` alone | [dependabot.yml](.github/dependabot.yml) |
+| 7 | All | Replaced by 0.0.7: `dependabot.yml` is gone | |
 
 ## 0.0.4 (2026-12-25)
 
@@ -66,10 +78,10 @@ No guessing: runtime, ports, names, sign-in and checks are now fixed by the temp
 | 8 | Docker | Remove `VOLUME` from the Dockerfile; mount a named volume at every path a third-party image declares | [Standard: compose](docs/standards/APP-DEVELOPMENT-AND-DEPLOYMENT.md#compose) |
 | 9 | Docker | Replaced by 0.0.5: `deploy.sh` is gone | |
 | 10 | Docker | Containers of one project address each other by service name, not container name | [Standard: Names and instances](docs/standards/APP-DEVELOPMENT-AND-DEPLOYMENT.md#names-and-instances) |
-| 11 | New | Ports: public `5030`, backends `8030`, `9030`, `10030`; the next project takes `5031`, `8031` | [Standard: Port numbers](docs/standards/APP-DEVELOPMENT-AND-DEPLOYMENT.md#port-numbers) |
+| 11 | New | Ports: public `5030`, backends `8030`, `9030`, `10030`. Who chooses the number: replaced by 0.0.7 | [Standard: Port numbers](docs/standards/APP-DEVELOPMENT-AND-DEPLOYMENT.md#port-numbers) |
 | 12 | New | Web UI in Preact with Vite; anything else needs the owner's approval | [CLAUDE.md: Stack conventions](CLAUDE.md#stack-conventions) |
 | 13 | All | Local settings in `app.env` in the repo root; the dev command sets `CONFIG_FILE` and stops when the file is missing. The dev port is fixed (`strictPort`) | [CLAUDE.md: Secrets and configuration](CLAUDE.md#secrets-and-configuration) |
-| 14 | Docker | Pin base images to an exact version, not only a minor one. Dependabot ignores new Node major versions | [Standard: Image](docs/standards/APP-DEVELOPMENT-AND-DEPLOYMENT.md#image-dockerfile), [dependabot.yml](.github/dependabot.yml) |
+| 14 | Docker | Pin base images to an exact version, not only a minor one | [Standard: Image](docs/standards/APP-DEVELOPMENT-AND-DEPLOYMENT.md#image-dockerfile) |
 | 15 | All | `.dockerignore`: `dist`, `coverage` and logs in subdirectories too | [.dockerignore](.dockerignore) |
 
 ## 0.0.3 (2026-12-25)
